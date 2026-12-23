@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="664" viewBox="0 0 1040 664"
+     role="img" aria-labelledby="title desc">
+  <title id="title">SSHWatch v3 on a single Linux host</title>
+  <desc id="desc">The collector reads the OpenSSH journal and Fail2Ban log. It writes
+    filtered events to watch3.db, which FastAPI opens read-only. Nginx serves the
+    console and API over HTTPS. A separate local CLI reads private SSH evidence,
+    including successful logins. An optional worker uses watch3.db for reputation
+    lookups and alerts.</desc>
+  <defs>
+    <style>
+      text { font-family: 'IBM Plex Sans', Arial, 'Liberation Sans', sans-serif; fill: #1a292e; }
+      .mono { font-family: 'IBM Plex Mono', Consolas, 'Liberation Mono', monospace; }
+      .title { font-size: 26px; font-weight: 600; letter-spacing: -0.7px; }
+      .name { font-size: 22px; font-weight: 600; }
+      .detail { font-size: 18px; fill: #46585c; }
+      .small { font-size: 16px; }
+      .edge { font-size: 16px; font-weight: 600; }
+      .ink { fill: #1a292e; }
+      .paper { fill: #f7f6f0; }
+      .outline { fill: none; stroke: #1a292e; stroke-width: 2; }
+      .edge, #tip, #sources circle { fill: #246374; }
+      .track, .optional, .store { stroke: #246374; }
+      .track { fill: none; stroke-width: 2.5; }
+      .optional { stroke-dasharray: 7 5; }
+      .store { fill: #e4ece8; stroke-width: 2; }
+      .archive { fill: #f5e6dc; stroke-width: 2; }
+      .private, .archive { stroke: #b73715; }
+      .rust, #local { fill: #ac3719; }
+      .external { fill: #eceee7; }
+      .boundary { stroke: #9fa9a4; }
+      @media (prefers-color-scheme: dark) {
+        text, .ink { fill: #eef0e5; }
+        .detail { fill: #bfc9c4; }
+        .paper { fill: #171c1c; }
+        .outline { stroke: #c6cdc3; }
+        .edge, #tip, #sources circle { fill: #96d2d1; }
+        .track, .optional, .store { stroke: #96d2d1; }
+        .store { fill: #20383b; }
+        .archive { fill: #382823; }
+        .private, .archive { stroke: #ff8966; }
+        .rust, #local { fill: #ff8966; }
+        .external { fill: #222a29; }
+        .boundary { stroke: #56645f; }
+      }
+    </style>
+    <marker id="tip" orient="auto-start-reverse" markerWidth="10" markerHeight="10"
+            markerUnits="userSpaceOnUse" refX="9" refY="5">
+      <path d="M0 0 10 5 0 10Z"/>
+    </marker>
+    <marker id="local" orient="auto" markerWidth="10" markerHeight="10"
+            markerUnits="userSpaceOnUse" refX="9" refY="5">
+      <path d="M0 0 10 5 0 10Z"/>
+    </marker>
+    <g id="log" class="outline">
+      <path d="M0 0h18l8 8v26H0z M18 0v8h8 M5 13h16M5 19h16M5 25h10"/>
+    </g>
+  </defs>
+
+  <rect width="1040" height="664" class="paper"/>
+  <g id="heading">
+    <path transform="translate(36 25)" fill="#d14a25"
+          d="M0 10h4v12H0zm6-6h4v24H6zm6 3h4v14h-4zm6 5h4v14h-4zm6-8h4v24h-4zm6 6h4v12h-4z"/>
+    <text x="81" y="50" class="title">SSHWatch<tspan dx="12" class="mono detail" font-weight="400">v3</tspan></text>
+    <text x="1004" y="49" text-anchor="end" class="mono detail">Linux host / systemd</text>
+    <path class="outline" d="M36 80H1004"/>
+  </g>
+
+  <!-- Arrowheads follow the data. The two log readers share one collector. -->
+  <g id="sources">
+    <use href="#log" x="36" y="121"/>
+    <text class="name" x="76" y="137">OpenSSH</text>
+    <text class="detail" x="76" y="161">Journal</text>
+    <use href="#log" x="36" y="237"/>
+    <text class="name" x="76" y="253">Fail2Ban</text>
+    <text class="detail" x="76" y="277">sshd jail log</text>
+    <path class="track" d="M192 140H204Q214 140 214 150V246Q214 256 204 256H192"/>
+    <circle cx="214" cy="198" r="4.5"/>
+    <path class="track" d="M214 198H248" marker-end="url(#tip)"/>
+  </g>
+
+  <g id="collector" text-anchor="middle">
+    <rect x="250" y="145" width="184" height="106" class="ink"/>
+    <text class="title paper" x="342" y="187">Collector</text>
+    <text class="detail paper" x="342" y="219">Filter and classify</text>
+    <path class="track" d="M434 198H516" marker-end="url(#tip)"/>
+    <text class="edge" x="475" y="184">write</text>
+  </g>
+
+  <g id="reporting-store" text-anchor="middle">
+    <path class="store"
+          d="M518 154a94 16 0 0 1 188 0v88a94 16 0 0 1-188 0Z M518 154a94 16 0 0 0 188 0"/>
+    <text class="mono name" x="612" y="204">watch3.db</text>
+    <text class="detail" x="612" y="232">SQLite · WAL</text>
+    <path class="track" d="M706 198H806" marker-end="url(#tip)"/>
+    <text class="edge" x="756" y="184">read only</text>
+  </g>
+
+  <g id="web" text-anchor="middle">
+    <rect x="808" y="145" width="196" height="106" class="ink"/>
+    <text class="title paper" x="906" y="187">FastAPI</text>
+    <text class="detail paper" x="906" y="219">Group incidents</text>
+    <path class="track" d="M906 254V357" marker-start="url(#tip)" marker-end="url(#tip)"/>
+    <rect class="paper" x="814" y="290" width="184" height="30"/>
+    <text class="mono small" x="906" y="310">127.0.0.1:8743</text>
+    <rect class="outline" x="808" y="359" width="196" height="92"/>
+    <text class="name" x="906" y="398">Nginx</text>
+    <text class="detail" x="906" y="428">TLS termination</text>
+  </g>
+
+  <!-- The private archive ends at the local investigation command. -->
+  <g id="evidence" text-anchor="middle">
+    <path class="track private" d="M342 251V343" marker-end="url(#local)"/>
+    <text class="edge rust" x="356" y="306" text-anchor="start">SSH records</text>
+    <path class="archive"
+          d="M248 361a94 16 0 0 1 188 0v88a94 16 0 0 1-188 0Z M248 361a94 16 0 0 0 188 0"/>
+    <text class="mono name" x="342" y="411">evidence.db</text>
+    <text class="detail rust" x="342" y="439">Private archive</text>
+    <path class="track private" d="M248 405H184" marker-end="url(#local)"/>
+    <path class="track private" d="M83 353h42v30H83z M91 361l7 7-7 7M102 375h12"/>
+    <text class="name" x="104" y="417">Local CLI</text>
+    <text class="mono small" x="104" y="443">investigate</text>
+  </g>
+
+  <g id="integrations" text-anchor="middle">
+    <path class="track optional" d="M612 261V357" marker-start="url(#tip)" marker-end="url(#tip)"/>
+    <text class="edge" x="625" y="307" text-anchor="start">read / write</text>
+    <rect class="optional" x="501" y="359" width="222" height="92" fill="none" stroke-width="2"/>
+    <text class="name" x="612" y="398">Integration worker</text>
+    <text class="detail" x="612" y="428">Optional</text>
+  </g>
+
+  <!-- Only the proxy and the optional worker communicate off host. -->
+  <g id="network">
+    <path class="external" d="M0 505H1040V664H0Z"/>
+    <path class="boundary" stroke-width="1.5" d="M0 505H548M580 505H634M666 505H890M922 505H1040"/>
+    <text class="mono detail" x="36" y="605">Off host</text>
+    <path class="track optional" d="M564 454V520Q564 530 554 530H352Q342 530 342 540V564"
+          marker-start="url(#tip)" marker-end="url(#tip)"/>
+    <path class="track optional" d="M650 451V564" marker-end="url(#tip)"/>
+    <path class="track" d="M906 454V564" marker-start="url(#tip)" marker-end="url(#tip)"/>
+    <text class="edge" x="890" y="489" text-anchor="end">HTTPS · 443</text>
+    <g text-anchor="middle">
+      <text class="name" x="342" y="597">AbuseIPDB</text>
+      <text class="detail" x="342" y="625">IP reputation</text>
+      <text class="name" x="650" y="597">Discord / Telegram</text>
+      <text class="detail" x="650" y="625">Critical alerts</text>
+      <text class="name" x="906" y="597">Browser / API client</text>
+      <text class="detail" x="906" y="625">Console and JSON</text>
+    </g>
+  </g>
+</svg>

@@ -2,13 +2,9 @@
 
 I wanted the collector to keep working through a dashboard restart. That decision put SQLite between two processes and kept the web service out of the system journal.
 
-```text
-OpenSSH journal ──┐
-                  ├─ collector ── data/watch3.db ── FastAPI ── Nginx
-Fail2Ban log ─────┘      │              │
-                         │              └── optional alerts and IP reputation
-                         └── private/evidence.db (SSH records only)
-```
+![The collector reads the OpenSSH journal and Fail2Ban log. FastAPI serves reports through Nginx. An optional worker checks IP reputation and sends alerts.](architecture.svg)
+
+The [collector](../deploy/sshwatch-collector.service) writes filtered rejections and jail history to `data/watch3.db`. It also keeps parsed SSH records, including successful logins, in `private/evidence.db` for the [local CLI](../sshwatch/investigate.py). Neither the [web service](../deploy/sshwatch.service) nor the [optional worker](operations.md#optional-worker) can open that archive.
 
 ## What survives a restart
 

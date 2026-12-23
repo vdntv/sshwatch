@@ -1,6 +1,6 @@
 # SSHWatch
 
-[Live console](https://sshwatch.vedantbarse.dev/) · [Seven-day incident view](https://sshwatch.vedantbarse.dev/?view=incidents&period=7d) · [API](https://sshwatch.vedantbarse.dev/docs) · [Operations](docs/operations.md)
+[Live console](https://sshwatch.vedantbarse.dev/) · [Seven-day incident view](https://sshwatch.vedantbarse.dev/?view=incidents&period=7d) · [API](https://sshwatch.vedantbarse.dev/docs) · [Architecture](#architecture) · [Operations](docs/operations.md)
 
 I run SSHWatch on Winterfox, a 1 GB Linux VM. It reads the OpenSSH journal and Fail2Ban log so I can follow a burst of failed logins from the first attempt to the ban.
 
@@ -13,6 +13,14 @@ In one seven-day window, three IPs each made 330 attempts against the same six u
 1. Select a spike to open the events for that interval.
 2. In **Incidents**, select a score to see which signals raised it.
 3. Select an IP and open **Fail2Ban** to check when the jail recorded a ban or release.
+
+## Architecture
+
+I can restart the dashboard while the collector keeps reading the journal. FastAPI runs under a separate systemd account with read-only access to `watch3.db`. It can't read the journal or the private SSH archive. Fail2Ban handles enforcement.
+
+![SSHWatch v3 on one Linux host. FastAPI reads filtered events from SQLite and serves the console through Nginx. The local CLI reads a separate SSH archive.](docs/architecture.svg)
+
+[Design notes](docs/design.md) · [Detection rules](sshwatch/detection.py) · [SQLite schema](sshwatch/schema.sql)
 
 ## Run locally
 
@@ -30,8 +38,4 @@ Open [127.0.0.1:8743](http://127.0.0.1:8743). If your unit is named `sshd.servic
 
 **Before sharing the dashboard**, review [what it publishes](docs/operations.md#privacy). Rejected source IPs and attempted usernames are visible. The private archive includes successful logins.
 
-## Under the hood
-
-A Python collector writes to SQLite. FastAPI reads it under a separate systemd account, so I can restart the dashboard without interrupting collection or giving the web server journal access. Fail2Ban handles enforcement.
-
-[Detection rules](sshwatch/detection.py) · [SQLite schema](sshwatch/schema.sql) · [Design notes](docs/design.md) · [Tests](tests/) · [MIT license](LICENSE)
+[Tests](tests/) · [MIT license](LICENSE)
