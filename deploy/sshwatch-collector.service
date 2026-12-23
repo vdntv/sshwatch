@@ -1,0 +1,25 @@
+[Unit]
+Description=SSHWatch journal collector
+After=systemd-journald.service
+
+[Service]
+User=sshwatch
+SupplementaryGroups=systemd-journal adm
+WorkingDirectory=/opt/sshwatch
+EnvironmentFile=-/etc/default/sshwatch
+ExecStart=/opt/sshwatch/.venv/bin/python -B -m sshwatch.collector
+Restart=always
+RestartSec=5
+UMask=0027
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/sshwatch/data /opt/sshwatch/private
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX
+MemoryMax=96M
+CPUQuota=25%
+
+[Install]
+WantedBy=multi-user.target

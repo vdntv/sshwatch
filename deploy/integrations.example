@@ -1,0 +1,8 @@
+# Optional, root-only /etc/sshwatch/integrations.env (0600).
+# Set only the channels you intend to use.
+ABUSEIPDB_KEY=
+DISCORD_WEBHOOK=
+TELEGRAM_TOKEN=
+TELEGRAM_CHAT_ID=
+# Optional base URL for alert links
+SSHWATCH_URL=

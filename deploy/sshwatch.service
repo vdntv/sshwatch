@@ -1,0 +1,23 @@
+[Unit]
+Description=SSHWatch API
+After=sshwatch-collector.service
+Wants=sshwatch-collector.service
+
+[Service]
+User=sshwatch-web
+WorkingDirectory=/opt/sshwatch
+ExecStart=/opt/sshwatch/.venv/bin/python -B -m uvicorn sshwatch.api:app --host 127.0.0.1 --port 8743 --no-access-log --no-server-header
+Restart=always
+RestartSec=5
+UMask=0027
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+MemoryMax=128M
+CPUQuota=25%
+
+[Install]
+WantedBy=multi-user.target

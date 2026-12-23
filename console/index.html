@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>SSHWatch · Overview</title>
+    <meta
+      name="description"
+      content="OpenSSH failures and Fail2Ban history. Inspect incidents, compare source activity and export filtered events."
+    />
+    <link rel="icon" href="/console/mark.svg" />
+    <link rel="stylesheet" href="/console/app.css" />
+    <script src="/console/theme.js"></script>
+    <script defer src="/console/app.js"></script>
+  </head>
+  <body>
+    <a href="#workspace" class="skip">Skip to data</a>
+    <header>
+      <div class="shell mast">
+        <a class="brand" href="/">
+          <img src="/console/mark.svg" alt="" width="31" height="29" />
+          SSHWatch
+        </a>
+        <nav aria-label="Main">
+          <a href="?view=overview" data-view="overview">Overview</a>
+          <a href="?view=incidents" data-view="incidents">Incidents</a>
+          <a href="?view=events" data-view="events">Event log</a>
+          <a href="?view=bans" data-view="bans">Fail2Ban</a>
+        </nav>
+        <div class="tools">
+          <a href="/docs">Reference</a>
+          <button id="theme" class="icon" aria-label="Switch theme"></button>
+        </div>
+      </div>
+    </header>
+    <main class="shell" id="workspace">
+      <div class="toolbar">
+        <div class="host">
+          <h1 id="title">SSH activity</h1>
+          <div>
+            <span>OpenSSH</span>
+            / systemd journal
+          </div>
+        </div>
+        <div class="controls">
+          <div class="clock">
+            <span id="stamp" role="status">Reading journal…</span>
+            <button
+              id="pause"
+              class="icon"
+              title="Pause updates"
+              aria-label="Pause updates"
+            ></button>
+          </div>
+          <div class="period" role="group" aria-label="Time range">
+            <button data-period="1h">1h</button>
+            <button data-period="24h">24h</button>
+            <button data-period="7d">7d</button>
+            <button data-period="30d">30d</button>
+            <button data-period="90d">90d</button>
+            <button id="range" aria-label="Choose date range" title="Choose date range"></button>
+          </div>
+        </div>
+      </div>
+      <form id="custom" hidden>
+        <label>
+          From UTC
+          <input name="start" type="datetime-local" required />
+        </label>
+        <label>
+          Until UTC
+          <input name="end" type="datetime-local" required />
+        </label>
+        <button class="primary">Apply</button>
+        <button type="button" id="cancel">Cancel</button>
+      </form>
+      <div id="notice" role="alert" hidden></div>
+      <div id="filters" hidden></div>
+      <section id="focus" hidden></section>
+      <div id="coverage"></div>
+      <div id="overview" hidden>
+        <section id="numbers" aria-label="Period totals"></section>
+        <div class="visuals">
+          <section class="plot">
+            <div class="section">
+              <h2>Rejections over time</h2>
+              <span id="interval"></span>
+            </div>
+            <div class="chart">
+              <canvas
+                id="timeline"
+                tabindex="0"
+                aria-label="Rejected events by time. Move with arrow keys. Enter opens the selected interval."
+              ></canvas>
+              <div id="tip" hidden></div>
+            </div>
+            <div id="legend"></div>
+          </section>
+          <section class="map">
+            <div class="section">
+              <h2>Source locations</h2>
+              <button id="allcountries">All countries</button>
+            </div>
+            <svg
+              id="world"
+              role="img"
+              aria-label="Event counts by estimated source country"
+              viewBox="0 0 720 295"
+            ></svg>
+            <div id="mapreadout"></div>
+          </section>
+        </div>
+        <div class="lower">
+          <section>
+            <div class="section">
+              <h2>Incidents</h2>
+              <button data-go="incidents">View all →</button>
+            </div>
+            <div id="short"></div>
+          </section>
+          <section>
+            <div class="section">
+              <h2>Targeted users</h2>
+              <button id="allusers">All users</button>
+            </div>
+            <div id="targets"></div>
+          </section>
+        </div>
+        <div class="lower">
+          <section>
+            <div class="section">
+              <h2>Frequent sources</h2>
+              <button id="allsources">All sources</button>
+            </div>
+            <div id="sources"></div>
+          </section>
+          <section>
+            <div class="section">
+              <h2>Fail2Ban</h2>
+              <button data-go="bans">History →</button>
+            </div>
+            <div id="banlist"></div>
+          </section>
+        </div>
+      </div>
+      <section id="incidents" hidden>
+        <div id="patterns"></div>
+        <div class="section listhead">
+          <h2 id="incidentcount">Incidents</h2>
+          <div class="actions">
+            <select id="kind" aria-label="Incident type">
+              <option value="">All types</option>
+              <option>Critical</option>
+              <option>High</option>
+              <option>Slow</option>
+              <option>Matched</option>
+            </select>
+            <select id="sort" aria-label="Order incidents">
+              <option value="risk">Highest risk</option>
+              <option value="last">Most recent</option>
+              <option value="count">Most events</option>
+            </select>
+          </div>
+        </div>
+        <div id="incidenttable"></div>
+      </section>
+      <section id="events" hidden>
+        <form id="search">
+          <label>
+            Search
+            <input type="search" name="q" maxlength="64" placeholder="IP, username or outcome" />
+          </label>
+          <label>
+            Source IP
+            <input name="ip" maxlength="45" placeholder="Any IP" />
+          </label>
+          <label>
+            Username
+            <input name="username" maxlength="32" placeholder="Any user" />
+          </label>
+          <label>
+            Country
+            <input name="country" maxlength="2" list="countrylist" placeholder="ISO code" />
+          </label>
+          <datalist id="countrylist"></datalist>
+          <label>
+            ASN
+            <input name="asn" type="number" min="1" max="4294967295" placeholder="Number" />
+          </label>
+          <label>
+            Severity
+            <select name="severity">
+              <option value="">All</option>
+              <option value="observed">Observed</option>
+              <option value="high">High</option>
+              <option value="critical">Critical</option>
+            </select>
+          </label>
+          <label>
+            Outcome
+            <select name="outcome">
+              <option value="">All</option>
+              <option value="invalid">Invalid user</option>
+              <option value="limit">Attempt limit</option>
+              <option value="failed">Auth failure</option>
+            </select>
+          </label>
+          <button type="button" aria-expanded="false" id="morefilters">Filters +</button>
+          <button class="primary">Apply</button>
+        </form>
+        <div class="section listhead">
+          <h2 id="eventcount">Events</h2>
+          <div class="actions">
+            <button id="share">Copy link</button>
+            <a id="csv">CSV ↓</a>
+            <a id="json">JSON ↓</a>
+          </div>
+        </div>
+        <div id="eventtable"></div>
+        <div class="pager">
+          <button id="prev">← Previous</button>
+          <span id="page"></span>
+          <button id="next">Next →</button>
+        </div>
+      </section>
+      <section id="bans" hidden>
+        <div class="section listhead">
+          <h2 id="bancount">SSH jail</h2>
+          <label class="check">
+            <input type="checkbox" id="openonly" />
+            Open only
+          </label>
+        </div>
+        <p class="note" id="banstatus"></p>
+        <div id="bantable"></div>
+      </section>
+      <noscript>
+        Enable JavaScript for the console or use the
+        <a href="/docs">read-only API</a>
+        .
+      </noscript>
+      <footer>
+        <span>
+          SSHWatch 3.0 &nbsp; / &nbsp;
+          <a href="/docs">Detection rules &amp; API</a>
+        </span>
+        <span>
+          IP geolocation by
+          <a href="https://db-ip.com/" rel="noreferrer">DB-IP</a>
+          ·
+          <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+          · Map by
+          <a href="https://www.naturalearthdata.com/">Natural Earth</a>
+        </span>
+      </footer>
+    </main>
+    <dialog id="drawer">
+      <div class="section">
+        <h2 id="detailtitle"></h2>
+        <button id="close" aria-label="Close" class="icon">×</button>
+      </div>
+      <div id="detail"></div>
+    </dialog>
+  </body>
+</html>

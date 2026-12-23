@@ -1,0 +1,26 @@
+[Unit]
+Description=SSHWatch optional reputation and private notifications
+ConditionPathExists=/etc/sshwatch/integrations.env
+After=sshwatch-collector.service network-online.target
+Wants=sshwatch-collector.service
+
+[Service]
+User=sshwatch
+WorkingDirectory=/opt/sshwatch
+EnvironmentFile=/etc/sshwatch/integrations.env
+ExecStart=/opt/sshwatch/.venv/bin/python -B -m sshwatch.integrations
+Restart=on-failure
+RestartSec=60
+UMask=0027
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ReadWritePaths=/opt/sshwatch/data
+InaccessiblePaths=/opt/sshwatch/private
+MemoryMax=48M
+CPUQuota=10%
+
+[Install]
+WantedBy=multi-user.target

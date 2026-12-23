@@ -1,0 +1,124 @@
+"""Chromium acceptance checks using the public production origin."""
+
+import os
+
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(
+        args=[
+            "--disable-dev-shm-usage",
+            "--single-process",
+            "--no-zygote",
+            "--disable-gpu",
+            "--disable-software-rasterizer",
+            "--js-flags=--max-old-space-size=64",
+        ]
+    )
+    page = browser.new_page(
+        viewport={"width": 1280, "height": 900},
+        permissions=["clipboard-read", "clipboard-write"],
+    )
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on(
+        "response",
+        lambda r: errors.append(f"{r.status} {r.url}") if r.status >= 400 else None,
+    )
+
+    def fit(width):
+        page.set_viewport_size({"width": width, "height": 900})
+        page.wait_for_timeout(150)
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), (
+            width,
+            page.url,
+        )
+
+    def click(selector):
+        page.locator(selector).first.click()
+        page.wait_for_function("()=>!request")
+
+    page.goto(os.getenv("SSHWATCH_URL", "http://127.0.0.1:8743"))
+    page.wait_for_selector("#numbers .stat")
+    page.wait_for_selector("#world path[data-country]")
+    for w in [1440, 1024, 840, 768, 390, 320]:
+        fit(w)
+    click("#theme")
+    assert page.evaluate("document.documentElement.dataset.theme") == "dark"
+    page.reload()
+    page.wait_for_selector("#numbers .stat")
+    assert page.evaluate("document.documentElement.dataset.theme") == "dark"
+    click("#pause")
+    assert page.inner_text("#stamp") == "Paused"
+    click("#pause")
+    click('[data-period="7d"]')
+    assert page.locator("#legend button").count() == 3
+    page.locator("#timeline").press("ArrowRight")
+    assert page.locator("#tip").is_visible()
+    page.locator("#timeline").press("Escape")
+    click("#legend button")
+    assert page.locator("#legend button").first.get_attribute("aria-pressed") == "false"
+    click("#allcountries")
+    assert page.locator("#drawer .rank").count() > 0
+    click("#close")
+    click("#sources .score")
+    assert "IP risk" in page.inner_text("#detailtitle")
+    click("#close")
+    click('nav [data-view="incidents"]')
+    assert page.locator("#incidenttable tr").count() > 1
+    fit(320)
+    page.screenshot(path="mobile-incidents.png")
+    click("#incidenttable .score")
+    assert page.locator("#detail .fact").count() == 5
+    click("[data-session]")
+    page.wait_for_selector("#eventtable tbody tr")
+    fit(320)
+    page.screenshot(path="mobile-events.png")
+    assert page.locator("input[name=username]").is_hidden()
+    click("#morefilters")
+    assert page.locator("input[name=username]").is_visible()
+    click("#morefilters")
+    click('[data-clear="all"]')
+    click('[data-period="7d"]')
+    fit(1280)
+    page.screenshot(path="event-log.png")
+    click("#next")
+    assert "2 /" in page.inner_text("#page")
+    click("#prev")
+    page.fill("input[name=username]", "admin")
+    click("#search .primary")
+    assert all(x == "admin" for x in page.locator("td [data-user]").all_inner_texts())
+    click("#share")
+    assert "username=admin" in page.evaluate("navigator.clipboard.readText()")
+    for fmt in ["csv", "json"]:
+        with page.expect_download() as result:
+            page.locator("#" + fmt).click()
+        assert result.value.suggested_filename.endswith("." + fmt)
+        assert result.value.failure() is None
+    click('[data-clear="username"]')
+    click('nav [data-view="bans"]')
+    fit(375)
+    click("#openonly")
+    assert "Released" not in page.inner_text("#bantable")
+    click('nav [data-view="overview"]')
+    click('[data-period="90d"]')
+    click("#range")
+    page.fill(
+        "input[name=start]",
+        page.evaluate("new Date(Date.now()-86400000).toISOString().slice(0,16)"),
+    )
+    click("#custom .primary")
+    assert "start=" in page.url
+    click('[data-period="24h"]')
+    click("#sources .ip")
+    assert page.locator("#focus").is_visible()
+    click('#focus [data-clear="ip"]')
+    before = page.inner_text("#stamp")
+    page.wait_for_function(
+        "s=>document.querySelector('#stamp').textContent!==s", arg=before, timeout=25000
+    )
+    assert not errors, errors
+    print(
+        "V3 browser passed: theme, widths, timeline, navigation, IP and incident details, filters, sharing, downloads, bans, dates, automatic updates"
+    )
+    browser.close()
