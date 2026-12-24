@@ -14,7 +14,9 @@ The checkpoint can lag the last committed event. On startup, the collector reads
 
 The [schema](../sshwatch/schema.sql) indexes time and source history. Insert and delete triggers update hourly totals in the same transaction. Removing an excluded address also removes its counts from older charts. The API uses SQLite read transactions to keep a report consistent while the collector writes.
 
-## Why both event labels and incidents?
+A restart sets a replay flag before the collector scans for successful logins. It records the current journal head, follows from the checkpoint and only marks itself current after it reaches that head. The health check returns 503 during replay.
+
+## Event labels and incidents
 
 By default the third rejection from a single IP within ten minutes is High and the sixth is Critical. The collector labels new events as they arrive. A later burst leaves the earlier labels intact.
 
@@ -25,6 +27,20 @@ By default the third rejection from a single IP within ten minutes is High and t
 - **Risk** adds up to 30 points for volume, 30 for peak activity in one minute, 15 for distinct users, 10 for duration and 15 for matching patterns. Scores change when filters change the evidence. Filtering to one IP removes the cross-source bonus.
 
 The [incident tests](../tests/test_incidents.py) cover session boundaries, replayed bans, slow attempts, scoring and what happens after an accepted login.
+
+## Connecting two logs
+
+An incident link stores the original time range, filters, address and first and last rejection times. The API rebuilds that session with the same grouping function the report used. This matters for slow activity. An unrelated burst from the same IP can fall between two of its records. A simple time-range query would include the burst. Rebuilding the session also respects later exclusions.
+
+The timeline includes nearby jail actions. The Fail2Ban view works in the other direction. For each new ban, it looks back one detection window for that IP, stopping at any prior release. It uses all public rejections, even if the first one falls before the start of the report. Restorations, unmatched bans and windows that start before journal coverage stay out of the medians. A time match cannot identify the exact rule or log line that triggered a ban.
+
+## Measuring quiet periods
+
+The reader commits a heartbeat about every ten seconds and counts new inserts separately. At 40 seconds the heartbeat goes stale. The next successful check-in records the gap. While the reader is still down, the API also excludes affected hours from comparisons. A replay can recover records, so a gap alone says nothing about how many were lost.
+
+[Hourly comparisons](../sshwatch/pipeline.py) use complete UTC hours. For each one, the baseline looks back seven days, drops hours with known gaps and includes covered hours with zero rejections. With at least 72 samples, the threshold is twice the nearest-rank 95th percentile or ten, whichever is higher. Reaching it flags unusual volume. An incident still depends on activity per IP.
+
+The clock and calendar use the browser’s time zone database. A repeated minute includes both occurrences. A missing minute is rejected. Links use Unix seconds and exports use UTC.
 
 ## What the graphs leave out
 

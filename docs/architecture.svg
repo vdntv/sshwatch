@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1040" height="664" viewBox="0 0 1040 664"
      role="img" aria-labelledby="title desc">
-  <title id="title">SSHWatch v3 on a single Linux host</title>
+  <title id="title">SSHWatch v3.1 on a single Linux host</title>
   <desc id="desc">The collector reads the OpenSSH journal and Fail2Ban log. It writes
     filtered events to watch3.db, which FastAPI opens read-only. Nginx serves the
     console and API over HTTPS. A separate local CLI reads private SSH evidence,
@@ -60,7 +60,7 @@
   <g id="heading">
     <path transform="translate(36 25)" fill="#d14a25"
           d="M0 10h4v12H0zm6-6h4v24H6zm6 3h4v14h-4zm6 5h4v14h-4zm6-8h4v24h-4zm6 6h4v12h-4z"/>
-    <text x="81" y="50" class="title">SSHWatch<tspan dx="12" class="mono detail" font-weight="400">v3</tspan></text>
+    <text x="81" y="50" class="title">SSHWatch<tspan dx="12" class="mono detail" font-weight="400">v3.1</tspan></text>
     <text x="1004" y="49" text-anchor="end" class="mono detail">Linux host / systemd</text>
     <path class="outline" d="M36 80H1004"/>
   </g>

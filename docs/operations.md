@@ -72,6 +72,21 @@ The collector uses the Ubuntu `adm` group to read the current Fail2Ban log and r
 
 For HTTPS, adapt [the Nginx example](../deploy/nginx.conf) to your domain and existing certificate. Install it in the Nginx HTTP context, for example as a separate enabled site on Ubuntu. Back up any file you replace. Check with `sudo nginx -t && sudo systemctl reload nginx`. There is no need to expose port 8743.
 
+## Monitoring
+
+The [Pipeline page](https://sshwatch.vedantbarse.dev/?view=pipeline) and `GET /api/pipeline` work without a monitoring stack. Minute counters cover the last two days. The API returns the last hour and the five most recent recorded gaps. The five-minute total needs five complete minutes with check-ins. Insert delay is the age of a record when it was written. A quiet server can keep the same value for hours.
+
+The supplied systemd unit binds metrics to `127.0.0.1:9743`. For a local launch, set `SSHWATCH_METRICS_PORT=9743`. Keep a single web worker. Set the port to an empty string to disable the listener. Neither the public API nor Nginx serves this address.
+
+```sh
+curl -fsS http://127.0.0.1:9743/metrics | grep '^sshwatch_collector_live'
+curl -fsS http://127.0.0.1:8743/api/pipeline
+```
+
+To trace requests, set `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://127.0.0.1:4318/v1/traces` in `/etc/default/sshwatch-web` and restart `sshwatch`. The default `SSHWATCH_TRACE_RATIO=0.1` samples about one request in ten. Leave the endpoint unset to keep tracing off. The exporter batches up to 32 spans from a queue of 256. A slow receiver can lose traces.
+
+[Instrumentation](../sshwatch/telemetry.py) records route names, response classes and database operations. It omits addresses, usernames, parameters, headers and SQL. SQLite timings cover execution up to cursor creation. HTTP timing includes streamed response bodies. The [Winterfox setup](https://github.com/vdntv/winterfox-observability) includes scrape configuration, Grafana dashboards, alert rules and two isolated outage drills.
+
 ## Optional worker
 
 The [integration unit](../deploy/sshwatch-integrations.service) stays off until explicitly enabled. Use [integrations.example](../deploy/integrations.example) as a template for `/etc/sshwatch/integrations.env` owned by root with mode 0600.
@@ -84,8 +99,8 @@ The [integration unit](../deploy/sshwatch-integrations.service) stays off until 
 
 | Symptom | First check |
 | --- | --- |
-| Health returns 503 | Inspect `sudo journalctl -u sshwatch-collector -n 40` and the SQLite file permissions. A heartbeat older than 40 seconds is stale. |
-| Healthy but empty | Check `journalctl -u ssh.service --since today`, the actual unit name, journal access and exclusions. Health checks the reader heartbeat, not upstream completeness. |
+| Health returns 503 | Inspect `sudo journalctl -u sshwatch-collector -n 40` and the SQLite file permissions. A heartbeat 40 seconds old is stale. Replay also fails the check. |
+| Healthy but empty | Check `journalctl -u ssh.service --since today`, the actual unit name, journal access and exclusions. Health measures the reader heartbeat. Missing upstream logs can still go undetected. |
 | Proxy returns 502 | Test loopback health and inspect `sudo journalctl -u sshwatch -n 40`. |
 | Collector refuses a missing key | Restore `private/alias.key` from the same backup as the database. |
 
@@ -100,6 +115,7 @@ For recovery, stop the same units, move the failed state aside and restore the m
 .venv/bin/python -m pytest -q
 .venv/bin/python -m ruff check sshwatch scripts tests
 .venv/bin/python -m ruff format --check sshwatch scripts tests
+node --test tests/*.test.cjs
 ```
 
-Tests use temporary databases. The optional `python -m scripts.browser` check requires Playwright, Chromium and a populated server. It exercises the actual interface and writes ignored screenshots. Use a workstation for browser checks on a memory-constrained server.
+Python tests use temporary databases. The time-zone tests use Node.js 22 or later. The web application needs no Node.js runtime or build step. The optional `python -m scripts.browser` check requires Playwright, Chromium and a populated server. It exercises the actual interface and writes ignored screenshots. Use a workstation for browser checks on a memory-constrained server.
