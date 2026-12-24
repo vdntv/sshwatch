@@ -119,3 +119,7 @@ node --test tests/*.test.cjs
 ```
 
 Python tests use temporary databases. The time-zone tests use Node.js 22 or later. The web application needs no Node.js runtime or build step. The optional `python -m scripts.browser` check requires Playwright, Chromium and a populated server. It exercises the actual interface and writes ignored screenshots. Use a workstation for browser checks on a memory-constrained server.
+
+### Live deployment check
+
+Set the repository variable `SSHWATCH_URL` to your public HTTPS origin without a trailing slash. Run **Live checks** manually from the Actions tab. This uses a hosted runner so Chromium stays off the monitored server. The job reads recent reports and exports, then opens the site at desktop and mobile widths. It needs a populated dashboard with geographic data, at least one incident and more than one page of events in the last week. The workflow never uploads screenshots or exports.
