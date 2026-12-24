@@ -127,7 +127,7 @@ with sync_playwright() as pw:
     assert page.locator("#records li").count() > 0
     if page.locator("#pageStatus button").count():
         click("#pageStatus button")
-        page.wait_for_function("document.querySelectorAll('#records li').length > 50")
+        page.locator("#records li").nth(50).wait_for(state="attached")
     click("#copyIncident")
     link = page.evaluate("navigator.clipboard.readText()")
     assert "incident=" in link and "start=" in link and "end=" in link
