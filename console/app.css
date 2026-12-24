@@ -454,7 +454,8 @@ button.primary {
   margin-top: 10px;
 }
 
-#numbers {
+#numbers,
+.measures {
   border-top: 2px solid var(--ink);
   border-bottom: 1px solid var(--rule);
   padding: 19px 0;
@@ -1138,7 +1139,8 @@ code {
     width: 26px;
   }
 
-  #numbers {
+  #numbers,
+  .measures {
     grid-template-columns: repeat(2, 1fr);
     padding: 0;
   }
@@ -1345,5 +1347,544 @@ code {
   }
   .clock .icon {
     width: 20px;
+  }
+}
+
+/* A fixed slot keeps the clock in place when the range controls step aside. */
+.range-slot {
+  display: grid;
+  align-items: center;
+}
+.range-slot > * {
+  grid-area: 1 / 1;
+}
+.system .period {
+  visibility: hidden;
+}
+#fixedRange {
+  text-align: right;
+}
+#zone {
+  min-width: 15ch;
+  height: 32px;
+  text-align: right;
+  text-decoration: underline dotted var(--rule);
+  text-underline-offset: 4px;
+}
+#zone:hover {
+  text-decoration-color: var(--accent);
+}
+#custom label {
+  display: block;
+}
+#custom input {
+  display: block;
+  margin-top: 5px;
+}
+#zones {
+  inset: 0;
+  margin: auto;
+  height: max-content;
+  max-height: 90dvh;
+  width: min(410px, 94vw);
+  border: 1px solid var(--rule);
+  padding: 15px 22px;
+}
+#closeZone {
+  font: 26px Plex;
+  color: var(--ink);
+}
+.zone-choice,
+#matches button {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--grid);
+  text-align: left;
+}
+.zone-choice[aria-pressed="true"] {
+  color: var(--accent);
+  font-weight: 600;
+}
+.zone-choice span,
+#matches span {
+  color: var(--mute);
+  font: 12px/1.5 var(--mono);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+#zoneForm {
+  margin: 20px 0 14px;
+}
+#zoneForm label {
+  display: block;
+}
+.zone-fields {
+  display: flex;
+  gap: 8px;
+  margin: 5px 0 7px;
+}
+#zoneSearch {
+  font: 15px var(--mono);
+  flex: 1;
+}
+#zoneError {
+  color: var(--accent);
+  font-size: 14px;
+}
+#matches {
+  max-height: 30dvh;
+  overflow-y: auto;
+}
+#matches button {
+  font: 13px var(--mono);
+  overflow-wrap: anywhere;
+}
+#activity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 26px;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--mute);
+  font-size: 14px;
+}
+#activity strong {
+  color: var(--accent);
+}
+#activity button[data-hour] {
+  font: 12px var(--mono);
+}
+#activity > button {
+  margin-left: auto;
+}
+.trail-link {
+  color: var(--blue);
+  font-size: 13px;
+}
+.trail-link:hover {
+  text-decoration: underline;
+}
+h3.source .ip {
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+#incidentTrail ol {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  margin-bottom: 9px;
+}
+#incidentTrail li {
+  display: grid;
+  grid-template-columns: 8px max-content minmax(0, 1fr);
+  gap: 9px;
+  padding: 9px 0;
+  align-items: baseline;
+  border-bottom: 1px solid var(--grid);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+#incidentTrail li::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  margin-left: 1px;
+  background: var(--bar);
+}
+#incidentTrail time {
+  font: 12px var(--mono);
+  color: var(--mute);
+}
+#incidentTrail button {
+  overflow-wrap: anywhere;
+}
+#incidentTrail li.jail {
+  color: var(--accent);
+  font-weight: 600;
+}
+#incidentTrail li.jail::before,
+#incidentTrail li.critical::before {
+  background: var(--critical);
+}
+#incidentTrail li.high::before {
+  background: var(--high);
+}
+#incidentTrail summary {
+  font-size: 14px;
+  cursor: pointer;
+  color: var(--blue);
+  padding-block: 4px;
+}
+#incidentTrail p,
+.trail-note {
+  font-size: 13px;
+}
+#incidentTrail p {
+  min-height: 20px;
+}
+#banbasis {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--rule);
+}
+.measures .stat {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: start;
+  row-gap: 4px;
+}
+.measures .stat b {
+  font-size: clamp(22px, 2.3vw, 31px);
+  letter-spacing: -1.5px;
+  overflow-wrap: anywhere;
+}
+.measures .stat small {
+  font: 13px Plex;
+  line-height: 1.4;
+}
+.pulse {
+  padding: 22px 0;
+  border-bottom: 1px solid var(--rule);
+}
+#heartbeats,
+#hours {
+  display: grid;
+  gap: 3px;
+  margin-top: 16px;
+}
+#heartbeats {
+  grid-template-columns: repeat(60, minmax(0, 1fr));
+}
+#heartbeats i {
+  height: 21px;
+  background: var(--bar);
+}
+#heartbeats i.missed,
+#hours button.unusual i {
+  background: var(--critical);
+}
+#heartbeats i.unknown,
+#hours button.unknown {
+  background: repeating-linear-gradient(-45deg, transparent 0px 3px, var(--rule) 3px 4px);
+}
+.axis {
+  display: flex;
+  justify-content: space-between;
+  font: 12px var(--mono);
+  color: var(--mute);
+  margin: 6px 0 10px;
+}
+#hours {
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  height: 160px;
+  background: linear-gradient(to top, var(--grid) 1px, transparent 1px) bottom/100% 25%;
+  border-bottom: 1px solid var(--rule);
+}
+#hours button {
+  position: relative;
+}
+#hours button:hover,
+#hours button:focus-visible {
+  background: var(--hover);
+}
+#hours i,
+#hours b {
+  position: absolute;
+  inset: auto 0 0;
+  background: var(--bar);
+}
+#hours b {
+  inset-inline: -1px;
+  height: 2px;
+  background: var(--accent);
+}
+#hours button:is(:hover, :focus-visible) i {
+  background: var(--ink);
+}
+#hourDetail {
+  font: 13px/1.6 var(--mono);
+  min-height: 24px;
+  margin: 12px 0 6px;
+}
+#pipeline h3 {
+  margin: 20px 0 5px;
+}
+.history-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0 8px;
+  font-size: 14px;
+  border-bottom: 1px solid var(--grid);
+  padding-block: 8px;
+}
+.history-row > span:first-child {
+  color: var(--mute);
+}
+.pipeline-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 24px;
+  margin-block: 16px;
+}
+#hourZone {
+  overflow-wrap: anywhere;
+}
+@media (min-width: 741px) and (max-width: 965px) {
+  .mast {
+    gap: 20px;
+  }
+  nav {
+    gap: 14px;
+  }
+  nav a {
+    font-size: 14px;
+  }
+  .tools {
+    gap: 8px;
+  }
+}
+@media (max-width: 740px) {
+  #heartbeats,
+  #hours {
+    gap: 1px;
+  }
+  #activity {
+    gap: 5px 14px;
+  }
+  #activity > button {
+    margin-left: 0;
+  }
+  #fixedRange {
+    text-align: left;
+  }
+  #hourDetail {
+    min-height: 3.2em;
+  }
+  #zoneSearch {
+    font-size: 16px;
+  }
+  #custom label,
+  #custom input {
+    min-width: 0;
+    width: 100%;
+  }
+  #pipeline .note {
+    font-size: 13px;
+  }
+  .axis {
+    font-size: 11px;
+  }
+}
+@media (max-width: 440px) {
+  nav {
+    gap: 4px;
+  }
+  nav a {
+    font-size: 13px;
+  }
+  #drawer,
+  #zones {
+    padding-inline: 16px;
+  }
+  #incidentTrail li {
+    grid-template-columns: 8px minmax(0, 1fr);
+    gap: 3px 7px;
+  }
+  #incidentTrail li span {
+    grid-column: 2;
+  }
+  #hourDetail {
+    font-size: 12px;
+  }
+  .zone-choice span {
+    font-size: 11px;
+  }
+}
+@media (max-width: 354px) {
+  nav a {
+    font-size: 12px;
+    letter-spacing: -0.25px;
+  }
+
+  .period button {
+    min-width: 26px;
+    padding: 0 3px;
+  }
+  #range {
+    min-width: 26px;
+    width: 26px;
+  }
+  .measures .stat b {
+    font-size: 20px;
+  }
+}
+
+@media (max-width: 420px) {
+  .controls {
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+  .period button {
+    min-width: clamp(26px, 8.4vw, 35px);
+    padding-inline: 3px;
+  }
+  #range {
+    min-width: 26px;
+    width: 28px;
+  }
+  .clock {
+    font-size: 10px;
+  }
+  .clock .icon {
+    width: 22px;
+  }
+}
+@media (max-width: 354px) {
+  .period button {
+    min-width: 26px;
+    font-size: 10px;
+    padding-inline: 2px;
+  }
+  #zone {
+    min-width: 15ch;
+    font-size: 10px;
+  }
+}
+
+/* Keep values in the same place from record to record on a narrow screen. */
+@media (max-width: 740px) {
+  :is(#eventtable, #incidenttable, #short, #bantable) tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: baseline;
+    gap: 7px 8px;
+    padding-block: 15px;
+  }
+  :is(#eventtable, #incidenttable, #short, #bantable) td {
+    text-align: left;
+    min-width: 0;
+  }
+  #eventtable tr {
+    grid-template-areas: "source kind" "time outcome" "user country" "network network";
+  }
+  #bantable tr {
+    grid-template-areas: "source kind" "started country" "ended duration" "count delay";
+  }
+  #short tr {
+    grid-template-areas: "source kind" "time count" "risk inspect";
+  }
+  #incidenttable tbody tr {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.1fr);
+    grid-template-areas: "source source kind" "time time duration" "count users peers" "risk risk inspect";
+  }
+  td.source {
+    grid-area: source;
+  }
+  td.kind {
+    grid-area: kind;
+  }
+  td.time {
+    grid-area: time;
+  }
+  td.outcome {
+    grid-area: outcome;
+  }
+  td.user {
+    grid-area: user;
+  }
+  td.country {
+    grid-area: country;
+  }
+  td.network {
+    grid-area: network;
+  }
+  td.started {
+    grid-area: started;
+  }
+  td.ended {
+    grid-area: ended;
+  }
+  td.duration {
+    grid-area: duration;
+  }
+  td.count {
+    grid-area: count;
+  }
+  td.delay {
+    grid-area: delay;
+  }
+  td.peers {
+    grid-area: peers;
+  }
+  td.inspect {
+    grid-area: inspect;
+  }
+  td.risk {
+    grid-area: risk;
+  }
+  td.users {
+    grid-area: users;
+  }
+  td:is(.inspect, .duration, .peers, .country, .outcome, .delay, .kind),
+  #short td.count {
+    justify-self: end;
+  }
+  td:is(.time, .started, .ended) {
+    font-size: 12px;
+  }
+  td:is(.source, .network, .user, .country) button {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    text-align: inherit;
+  }
+  #incidenttable td.duration::before { content: none; }
+  #eventtable td.network,
+  #eventtable td.country {
+    font-size: 13px;
+    color: var(--mute);
+  }
+  #eventtable td.network small {
+    display: inline;
+    margin-left: 6px;
+  }
+}
+.reference-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 22px;
+}
+.reference-list {
+  display: grid;
+  grid-template-columns: minmax(115px, 27%) 1fr;
+  margin: 14px 0;
+}
+.reference-list dt,
+.reference-list dd {
+  margin: 0;
+  padding-block: 9px;
+  border-bottom: 1px solid var(--grid);
+}
+.reference-list dt {
+  color: var(--mute);
+  padding-right: 8px;
+}
+@media (max-width: 660px) {
+  .endpoints {
+    display: block;
+  }
+  .endpoints dt {
+    border: 0;
+    padding-bottom: 0;
+  }
+  .endpoints dd {
+    padding-top: 4px;
   }
 }

@@ -40,132 +40,178 @@
         <a href="/">Return to overview</a>
       </div>
       <p>
-        All times are UTC. A rejection is one recorded authentication failure, unknown username
-        or authentication limit. One connection may produce multiple records. Public results
-        omit successful login sources, nonpublic IPs and raw messages. The counts describe the
-        public subset.
+        SSHWatch counts rejected authentication records. A single SSH connection can produce
+        several, including an unknown username, a failed login and an attempt limit. Successful
+        logins, their source addresses, nonpublic addresses and raw messages stay off this site.
       </p>
-      <h2>Investigate a spike</h2>
+      <div class="reference-links">
+        <a href="#time">Time</a>
+        <a href="#incidents">Incidents</a>
+        <a href="#risk">Risk</a>
+        <a href="#jail">Fail2Ban</a>
+        <a href="#pipeline">Pipeline</a>
+        <a href="#api">API</a>
+      </div>
+
+      <h2 id="time">Time and filters</h2>
       <p>
-        Select a bar to see the records in that interval. Keyboard users can move along the
-        chart with the arrow keys and press Enter. A country opens its event log. A source IP
-        opens its history within the current interval. Select the risk score to inspect the
-        calculation, matching sources and usernames.
-      </p>
-      <p>
-        The time controls select rolling periods. The calendar accepts fixed UTC dates. “vs
-        previous” compares the preceding equal period only if the journal covers it. The
-        horizontal strip under missing buckets marks unavailable history. Charts use the
-        earliest retained journal timestamp as a coverage estimate. Retention gaps within this
-        range may be undetectable.
-      </p>
-      <h2>Incidents</h2>
-      <p>
-        Each IP starts a new session after a gap longer than the detection window. The highest
-        count inside a rolling window determines the session type. The defaults are High at 3
-        failures and Critical at 6 within 600 seconds. The
-        <a href="/api/summary">summary</a>
-        gives the current settings. Individual records retain their original labels. Active
-        sessions have a last event within one window of the selected end.
+        Select the clock to switch between UTC, your device and a named time zone. This browser
+        remembers your choice. The calendar uses the same zone. A repeated minute during a clock
+        change includes both occurrences. Skipped minutes are invalid.
       </p>
       <p>
-        Slow groups collect a source’s below-threshold sessions when at least ten of those
-        failures span an hour or more within a day. The group includes all below-threshold
-        sessions for that IP in the selection. Matching activity requires at least two sources,
-        twelve events per session and three named usernames with exactly the same per-user
-        counts. This is a similarity signal. Common scanning software can produce the same
-        pattern independently.
+        A bar opens the event log for that interval. The comparison beside a total uses the
+        preceding interval of equal length when journal history goes back far enough. The line
+        beneath a chart marks time before the first available entry.
+      </p>
+
+      <h2 id="incidents">Incidents</h2>
+      <p>
+        For each address, a gap longer than the detection window starts a new session. By
+        default, three rejections in ten minutes reach High and six reach Critical. The
+        <a href="/api/summary">summary</a> lists this host’s thresholds. A session is active if
+        its last rejection falls within one window of the end of the report.
       </p>
       <p>
-        Filtering changes the evidence used to group incidents. A time boundary can split a
-        session. Filtered log exports retain original event labels.
-      </p>
-      <h2>Risk score</h2>
-      <p>
-        Risk ranks incidents and sources for review. IP scores use all selected events for an
-        address. Incident scores use only the group’s events. Comparing one IP alone removes the
-        shared-pattern bonus. It does not estimate the probability of compromise. Add 2 points
-        per event (up to 30), 3 per event at the busiest rolling minute (up to 30), 3 per
-        distinct username (up to 15), 1 per full ten minutes of activity (up to 10), and 15 for
-        a matching pattern. The maximum is 100.
-      </p>
-      <h2>Fail2Ban</h2>
-      <p>
-        SSH jail bans and releases come from the local Fail2Ban action log. A missing release
-        leaves an open record. The current firewall may differ if there are gaps or restarts.
-        Bans issued counts new bans in the period. History includes bans overlapping it. Only
-        time, IP, network and country apply to ban filtering.
-      </p>
-      <h2>Read-only API</h2>
-      <p>
-        <a href="/openapi.json">OpenAPI schema</a>
-        ·
-        <a href="/api/health">Health</a>
-        ·
-        <a href="/api/report?period=24h">Report</a>
-        ·
-        <a href="/api/log">Event log</a>
+        <strong>Slow</strong> groups an IP’s quieter sessions if at least ten rejections outside
+        bursts span an hour or more within a day. The timeline includes all of that IP’s
+        below-threshold sessions in the selected range.
       </p>
       <p>
-        <code>GET /api/report</code>
-        returns incidents, score components, matching sessions, source networks, country counts,
-        bans and the timeline. Each three-value bucket counts Observed, High and Critical
-        records respectively. The first bucket starts at
-        <code>origin</code>
-        . Each spans
-        <code>step</code>
-        seconds.
+        <strong>Matching activity</strong> links sessions on different IPs with identical counts
+        for every username. Each session needs at least twelve events and three named targets.
+        Unrelated scanners can share the same defaults.
       </p>
       <p>
-        <code>GET /api/log</code>
-        returns 25 newest-first records per page.
-        <code>GET /api/export/csv</code>
-        and
-        <code>GET /api/export/json</code>
-        return all filtered records.
+        The timeline shows the first and last rejection, threshold crossings and nearby jail
+        actions. Expand the record list to see each event. <strong>Copy incident link</strong>
+        saves the time range and filters. A link can expire as history rolls off or an address
+        becomes private.
+      </p>
+
+      <h2 id="risk">Risk score</h2>
+      <p>
+        A score ranks the selected activity for review. It cannot tell you whether someone got
+        in. IP scores cover the whole selection. Incident scores cover one group. Selecting a
+        single IP removes the matching-pattern points.
+      </p>
+      <dl class="reference-list">
+        <dt>Volume</dt>
+        <dd>2 points per record, up to 30</dd>
+        <dt>Peak</dt>
+        <dd>3 per record in the busiest rolling minute, up to 30</dd>
+        <dt>Usernames</dt>
+        <dd>3 per distinct username, up to 15</dd>
+        <dt>Duration</dt>
+        <dd>1 per full ten minutes, up to 10</dd>
+        <dt>Shared pattern</dt>
+        <dd>15 for an exact match with another IP</dd>
+      </dl>
+
+      <h2 id="jail">Fail2Ban</h2>
+      <p>
+        History includes SSH jail bans that overlap the range. The totals count only new bans,
+        excluding restorations. A repeat IP received at least two new bans. An open record has
+        no recorded release by the end of the range. The firewall state can differ if log
+        entries are missing.
       </p>
       <p>
-        Set
-        <code>period</code>
-        to 1h, 24h, 7d, 30d or 90d. Alternatively set inclusive
-        <code>start</code>
-        and
-        <code>end</code>
-        in Unix seconds, up to 90 days apart. Filter by
-        <code>ip</code>
-        , exact
-        <code>username</code>
-        , ISO country code
-        <code>country</code>
-        , numeric
-        <code>asn</code>
-        ,
-        <code>severity</code>
-        (observed, high, critical),
-        <code>outcome</code>
-        (invalid, failed, limit) or substring
-        <code>q</code>
-        . Page numbers start at 1. Pin the end for stable pagination.
+        Time to ban starts at the first public rejection from the same IP in the detection
+        window before a ban, after any previous release. Both medians use only matches with
+        enough journal history. A match alone cannot establish which event triggered Fail2Ban.
+        Select a time to ban to see the matching records.
       </p>
       <p>
-        <a href="/api/summary">/api/summary</a>
-        and
-        <a href="/api/events">/api/events</a>
-        retain the v2 interface. Poll at most once per ten seconds. HTTP 422 indicates invalid
-        parameters, 429 a rate limit and 503 unavailable data or a stale health check.
+        Only time, address, country and network filters apply to jail history. The incident
+        timeline includes bans already in effect, bans issued up to one window after the last
+        rejection and releases known by the end of the report.
       </p>
+
+      <h2 id="pipeline">Journal reader</h2>
+      <p>
+        <a href="/?view=pipeline">Pipeline</a> shows the whole host, independent of filters. A
+        reader heartbeat is due roughly every ten seconds, even on a quiet server. Health fails
+        after 40 seconds without one or while the reader catches up. A gap measures time between
+        check-ins. Entries still in the journal can be replayed.
+      </p>
+      <p>
+        Insert delay runs from the journal timestamp to the last new public record written to
+        SQLite. Replay can increase it. The five-minute count uses complete measured minutes. A
+        dash means no measurement is available.
+      </p>
+      <p>
+        Every complete UTC hour is compared with up to 168 earlier hours, including quiet ones.
+        The threshold is twice their 95th percentile, with a minimum of ten rejections. It takes
+        at least 72 covered hours to set a threshold. Hours with known reader gaps are omitted.
+        Gaps before monitoring began may be undetectable.
+      </p>
+
+      <h2 id="api">Read-only API</h2>
+      <p>
+        <a href="/openapi.json">OpenAPI schema</a> ·
+        <a href="/api/report?period=24h">Example report</a> ·
+        <a href="/api/log?period=1h">Event log</a>
+      </p>
+      <dl class="reference-list endpoints">
+        <dt><code>GET /api/report</code></dt>
+        <dd>
+          Incidents, sources, jail history, comparison counts and hourly activity. Each timeline
+          bucket lists Observed, High and Critical counts, starting at <code>origin</code> with
+          a width of <code>step</code> seconds.
+        </dd>
+        <dt><code>GET /api/incident</code></dt>
+        <dd>
+          Use the report’s filters, start and end. Pass the incident IP as
+          <code>source</code> and the two timestamps as <code>first</code> and
+          <code>last</code>. Increase <code>offset</code> by 50 for each page.
+        </dd>
+        <dt><code>GET /api/log</code></dt>
+        <dd>25 records per page, newest first. Page numbers start at one.</dd>
+        <dt><code>GET /api/export/csv</code><br /><code>GET /api/export/json</code></dt>
+        <dd>All matching events with their original severity and UTC timestamps.</dd>
+        <dt>
+          <a href="/api/pipeline"><code>GET /api/pipeline</code></a>
+        </dt>
+        <dd>
+          Collector heartbeat, last 60 complete minutes, up to five recent gaps, insert delay,
+          database size and 24 hourly comparisons.
+        </dd>
+        <dt>
+          <a href="/api/health"><code>GET /api/health</code></a>
+        </dt>
+        <dd>200 when the database is readable and the reader is current. Otherwise 503.</dd>
+      </dl>
+      <p>
+        Choose <code>period</code> from 1h, 24h, 7d, 30d or 90d, or use inclusive
+        <code>start</code> and <code>end</code> in Unix seconds. The maximum span is 90 days.
+        Pin the end for pagination. Links and API results always refer to the same instants
+        regardless of display zone.
+      </p>
+      <p>
+        Exact filters are <code>ip</code>, <code>username</code>, two-letter
+        <code>country</code>, numeric <code>asn</code>, <code>severity</code> (observed, high,
+        critical) and <code>outcome</code> (invalid, failed, limit). Use <code>q</code> for a
+        substring of an IP, username or outcome.
+      </p>
+      <p>
+        The v2 endpoints <a href="/api/summary">/api/summary</a> and
+        <a href="/api/events">/api/events</a> remain available. Allow ten seconds between
+        refreshes. HTTP 404 means the incident is unavailable, 422 indicates invalid filters and
+        429 means the request rate is too high.
+      </p>
+
       <h2>Data sources</h2>
       <p>
-        Country estimates and network names use
-        <a href="https://db-ip.com/">DB-IP</a>
-        Lite under
-        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
-        . Network ownership cannot identify an individual. Small countries may be absent from
-        this
-        <a href="https://www.naturalearthdata.com/">Natural Earth</a>
-        map. The full country list includes all matched regions. Fonts are
-        <a href="/console/fonts/LICENSE.txt">IBM Plex</a>
-        .
+        Country estimates and network names come from
+        <a href="https://db-ip.com/">DB-IP</a> Lite under
+        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Small regions
+        missing from the <a href="https://www.naturalearthdata.com/">Natural Earth</a>
+        map still appear in the country list. The typefaces are
+        <a href="/console/fonts/LICENSE.txt">IBM Plex</a>.
+      </p>
+      <p>
+        <a href="/">Back to SSHWatch</a> ·
+        <a href="https://github.com/vdntv/sshwatch">Source</a>
       </p>
     </main>
   </body>

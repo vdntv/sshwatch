@@ -20,7 +20,9 @@ with sync_playwright() as pw:
     page = browser.new_page(
         viewport={"width": 1280, "height": 900},
         permissions=["clipboard-read", "clipboard-write"],
+        timezone_id="Asia/Kolkata",
     )
+    page.set_default_timeout(45000)
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on(
@@ -68,7 +70,7 @@ with sync_playwright() as pw:
     fit(1600)
     click("#pause")
     bounds = shell_bounds()
-    for tab in ["incidents", "events", "bans", "overview"]:
+    for tab in ["incidents", "events", "bans", "pipeline", "overview"]:
         click(f'nav [data-view="{tab}"]')
         assert page.locator("#" + tab).is_visible()
         assert shell_bounds() == bounds, tab
@@ -76,13 +78,28 @@ with sync_playwright() as pw:
     assert shell_bounds() == bounds
     click("#close")
     click("#pause")
-    for w in [1440, 1024, 840, 768, 390, 320]:
+    for w in [1440, 1024, 881, 840, 768, 741, 421, 390, 320]:
         fit(w)
+    click("#zone")
+    click('[data-zone="local"]')
+    assert page.inner_text("#stamp").endswith("+05:30")
+    click("#zone")
+    page.fill("#zoneSearch", "Kathmandu")
+    click("#matches button")
+    assert page.inner_text("#stamp").endswith("+05:45")
     click("#theme")
     assert page.evaluate("document.documentElement.dataset.theme") == "dark"
     page.reload()
     page.wait_for_selector("#numbers .stat")
     assert page.evaluate("document.documentElement.dataset.theme") == "dark"
+    assert page.inner_text("#stamp").endswith("+05:45")
+    click("#range")
+    assert page.input_value("input[name=start]") == page.evaluate(
+        "wall(data.start).slice(0, 16)"
+    )
+    click("#cancel")
+    click("#zone")
+    click('[data-zone="UTC"]')
     click("#pause")
     assert page.inner_text("#stamp") == "Paused"
     click("#pause")
@@ -105,7 +122,21 @@ with sync_playwright() as pw:
     page.screenshot(path="mobile-incidents.png")
     click("#incidenttable .score")
     assert page.locator("#detail .fact").count() == 5
+    page.wait_for_selector("#milestones .first")
+    click("#incidentTrail summary")
+    assert page.locator("#records li").count() > 0
+    if page.locator("#pageStatus button").count():
+        click("#pageStatus button")
+        page.wait_for_function("document.querySelectorAll('#records li').length > 50")
+    click("#copyIncident")
+    link = page.evaluate("navigator.clipboard.readText()")
+    assert "incident=" in link and "start=" in link and "end=" in link
+    initial = page.locator("#milestones time").first.get_attribute("datetime")
+    page.goto(link)
+    page.wait_for_selector("#drawer[open] #milestones .first")
+    assert page.locator("#milestones time").first.get_attribute("datetime") == initial
     click("[data-session]")
+    assert "incident=" not in page.url
     page.wait_for_selector("#eventtable tbody tr")
     fit(320)
     page.screenshot(path="mobile-events.png")
@@ -133,8 +164,14 @@ with sync_playwright() as pw:
     click('[data-clear="username"]')
     click('nav [data-view="bans"]')
     fit(375)
+    assert page.locator("#enforcement .stat").count() == 4
     click("#openonly")
     assert "Released" not in page.inner_text("#bantable")
+    click('nav [data-view="pipeline"]')
+    assert page.locator("#heartbeats i").count() == 60
+    assert page.locator("#hours button").count() == 24
+    click("#hours button")
+    assert page.evaluate("view === 'events' && data.end - data.start === 3599")
     click('nav [data-view="overview"]')
     click('[data-period="90d"]')
     click("#range")
@@ -154,6 +191,7 @@ with sync_playwright() as pw:
     )
     assert not errors, errors
     print(
-        "V3 browser passed: cold load, stable header, theme, widths, timeline, navigation, IP and incident details, filters, sharing, downloads, bans, dates, automatic updates"
+        "SSHWatch 3.1 passed cold load, stable header, themes, time zones, navigation, "
+        "incident links, filters, downloads, jail history, pipeline and automatic updates"
     )
     browser.close()

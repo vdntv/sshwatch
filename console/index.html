@@ -6,7 +6,7 @@
     <title>SSHWatch · Overview</title>
     <meta
       name="description"
-      content="OpenSSH failures and Fail2Ban history. Inspect incidents, compare source activity and export filtered events."
+      content="Rejected OpenSSH logins, incident timelines and SSH jail history from the system journal and Fail2Ban."
     />
     <link rel="icon" href="/console/mark.svg" />
     <link
@@ -40,6 +40,9 @@
     <link rel="preload" href="/console/world.json" as="fetch" crossorigin fetchpriority="low" />
     <link rel="stylesheet" href="/console/app.css" />
     <script src="/console/theme.js"></script>
+    <script defer src="/console/time.js"></script>
+    <script defer src="/console/incident.js"></script>
+    <script defer src="/console/pipeline.js"></script>
     <script defer src="/console/app.js"></script>
   </head>
   <body class="console">
@@ -55,6 +58,7 @@
           <a href="?view=incidents" data-view="incidents">Incidents</a>
           <a href="?view=events" data-view="events">Event log</a>
           <a href="?view=bans" data-view="bans">Fail2Ban</a>
+          <a href="?view=pipeline" data-view="pipeline">Pipeline</a>
         </nav>
         <div class="tools">
           <a href="/docs">Reference</a>
@@ -73,7 +77,14 @@
         </div>
         <div class="controls">
           <div class="clock">
-            <span id="stamp" role="status">Loading…</span>
+            <button
+              id="zone"
+              aria-haspopup="dialog"
+              aria-controls="zones"
+              title="Change time zone"
+            >
+              <span id="stamp">Loading…</span>
+            </button>
             <button
               id="pause"
               class="icon"
@@ -81,27 +92,32 @@
               aria-label="Pause updates"
             ></button>
           </div>
-          <div class="period" role="group" aria-label="Time range">
-            <button data-period="1h">1h</button>
-            <button data-period="24h">24h</button>
-            <button data-period="7d">7d</button>
-            <button data-period="30d">30d</button>
-            <button data-period="90d">90d</button>
-            <button
-              id="range"
-              aria-label="Choose date range"
-              title="Choose date range"
-            ></button>
+          <div class="range-slot">
+            <span class="sub" id="fixedRange" hidden>Last 24 hours</span>
+            <div class="period" role="group" aria-label="Time range">
+              <button data-period="1h">1h</button>
+              <button data-period="24h">24h</button>
+              <button data-period="7d">7d</button>
+              <button data-period="30d">30d</button>
+              <button data-period="90d">90d</button>
+              <button
+                id="range"
+                aria-label="Choose date range"
+                title="Choose date range"
+              ></button>
+            </div>
           </div>
         </div>
       </div>
       <form id="custom" hidden>
         <label>
-          From UTC
+          From
+          <span class="zone-name">UTC</span>
           <input name="start" type="datetime-local" required />
         </label>
         <label>
-          Until UTC
+          Until
+          <span class="zone-name">UTC</span>
           <input name="end" type="datetime-local" required />
         </label>
         <button class="primary">Apply</button>
@@ -149,6 +165,7 @@
               <div id="mapreadout"></div>
             </section>
           </div>
+          <div id="activity" hidden></div>
           <div class="lower">
             <section>
               <div class="section">
@@ -211,7 +228,7 @@
                 type="search"
                 name="q"
                 maxlength="64"
-                placeholder="IP, username or outcome"
+                placeholder="IP or user" title="Search IP addresses, usernames and outcomes"
               />
             </label>
             <label>
@@ -268,6 +285,8 @@
           </div>
         </section>
         <section id="bans" hidden>
+          <div id="enforcement" class="measures"></div>
+          <p class="note" id="banbasis"></p>
           <div class="section listhead">
             <h2 id="bancount">SSH jail</h2>
             <label class="check">
@@ -278,10 +297,53 @@
           <p class="note" id="banstatus"></p>
           <div id="bantable"></div>
         </section>
+        <section id="pipeline" hidden>
+          <div id="measures" class="measures"></div>
+          <section class="pulse">
+            <div class="section">
+              <h2>Journal reader</h2>
+              <span class="sub" id="readState"></span>
+            </div>
+            <div
+              id="heartbeats"
+              role="img"
+              aria-label="Collector check-ins in the last 60 complete minutes"
+            ></div>
+            <div class="axis">
+              <span id="firstMinute"></span>
+              <span id="lastMinute"></span>
+            </div>
+            <p class="note" id="pulseNote"></p>
+          </section>
+          <div class="lower">
+            <section>
+              <div class="section">
+                <h2>Hourly rejections</h2>
+                <span id="hourZone" class="sub"></span>
+              </div>
+              <div id="hours"></div>
+              <div class="axis" id="hourAxis"></div>
+              <div id="hourDetail"></div>
+              <p class="note" id="basis"></p>
+            </section>
+            <section>
+              <div class="section"><h2>Collection history</h2></div>
+              <div id="history"></div>
+            </section>
+          </div>
+          <p class="note pipeline-links">
+            <a class="textlink" href="/docs#pipeline">How the reader works</a>
+            <a class="textlink" href="https://github.com/vdntv/winterfox-observability">
+              Monitoring configuration
+            </a>
+          </p>
+        </section>
         <footer>
           <span>
-            SSHWatch 3.0 &nbsp; / &nbsp;
+            SSHWatch 3.1 &nbsp; / &nbsp;
             <a href="/docs">Detection rules &amp; API</a>
+            ·
+            <a href="https://github.com/vdntv/sshwatch">Source</a>
           </span>
           <span>
             IP geolocation by
@@ -294,7 +356,39 @@
         </footer>
       </div>
     </main>
-    <dialog id="drawer">
+    <dialog id="zones" aria-labelledby="zoneTitle">
+      <div class="section">
+        <h2 id="zoneTitle">Time zone</h2>
+        <button id="closeZone" class="icon" aria-label="Close">×</button>
+      </div>
+      <button class="zone-choice" data-zone="UTC">
+        UTC
+        <span>Coordinated Universal Time</span>
+      </button>
+      <button class="zone-choice" data-zone="local">
+        This device
+        <span id="localName"></span>
+      </button>
+      <form id="zoneForm">
+        <label for="zoneSearch">City or IANA time zone</label>
+        <div class="zone-fields">
+          <input
+            id="zoneSearch"
+            autocomplete="off"
+            spellcheck="false"
+            type="search"
+            placeholder="Asia/Kolkata"
+            maxlength="72"
+            required
+          />
+          <button class="primary">Apply</button>
+        </div>
+        <div id="zoneError" role="alert"></div>
+        <div id="matches"></div>
+      </form>
+      <p>Links keep the same time range. API responses and exports stay in UTC.</p>
+    </dialog>
+    <dialog id="drawer" aria-labelledby="detailtitle">
       <div class="section">
         <h2 id="detailtitle"></h2>
         <button id="close" aria-label="Close" class="icon">×</button>

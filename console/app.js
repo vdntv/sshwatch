@@ -14,9 +14,33 @@ const esc = (v) =>
       })[c],
   );
 const num = (n) => Number(n).toLocaleString("en-US");
-const iso = (t) => new Date(t * 1000).toISOString();
-const stamp = (t) => iso(t).slice(5, 19).replace("T", " ");
-const clock = (t) => iso(t).slice(11, 19);
+const zone = initClock();
+const wall = (t) => zone().wall(t);
+const stamp = (t) => wall(t).slice(5, 19).replace("T", " ");
+const clock = (t) => wall(t).slice(11, 19);
+const offset = (t) => zone().suffix(t);
+const when = (t) => stamp(t) + " " + offset(t);
+const region = () => zone().name.replaceAll("_", " ");
+
+function displayTime(t, compact = false) {
+  const iso = new Date(t * 1000).toISOString();
+  const text = compact ? stamp(t).slice(0, 11) : stamp(t);
+  const different = offset(data.start) !== offset(data.end) || offset(t) !== offset(data.end);
+  return (
+    '<time datetime="' +
+    iso +
+    '" title="' +
+    when(t) +
+    '">' +
+    text +
+    (different ? " " + offset(t) : "") +
+    "</time>"
+  );
+}
+
+function refreshStamp(t) {
+  $("stamp").textContent = paused ? "Paused" : clock(t) + " " + offset(t);
+}
 const duration = (n) =>
   n >= 86400
     ? Math.floor(n / 86400) + "d " + Math.floor((n / 3600) % 24) + "h"
@@ -39,6 +63,7 @@ const views = {
   incidents: "Incidents",
   events: "Event log",
   bans: "Fail2Ban",
+  pipeline: "Pipeline",
 };
 const periods = {
   "1h": 3600,
@@ -55,7 +80,7 @@ const outcomes = {
 const levels = ["Observed", "High", "Critical"];
 const paint = ["--bar", "--high", "--critical"];
 const refreshMs = 10000;
-let snapshot, pendingQuery;
+let snapshot, readerSnapshot, pendingQuery, linkedIncident;
 let params,
   view,
   data,
@@ -105,6 +130,7 @@ function go(changes, scroll = true) {
     "",
     url({
       page: null,
+      incident: null,
       ...changes,
     }),
   );
@@ -126,6 +152,9 @@ function route() {
   params = new URLSearchParams(location.search);
   view = params.get("view") || "overview";
   if (!Object.hasOwn(views, view)) view = "overview";
+  linkedIncident = view === "incidents" ? params.get("incident") : null;
+  $("fixedRange").hidden = view !== "pipeline";
+  $("toolbar").classList.toggle("system", view === "pipeline");
   document.title = views[view] + " · SSHWatch";
   $("title").textContent = views[view];
   $("toolbar").removeAttribute("inert");
@@ -159,14 +188,14 @@ function route() {
     if (end > 0 && end < 1e10)
       chips.unshift(
         '<button data-clear="start">' +
-          stamp(+params.get("start")) +
+          when(+params.get("start")) +
           " – " +
-          stamp(end) +
-          " UTC ×</button>",
+          when(end) +
+          " ×</button>",
       );
   }
   if (chips.length > 1) chips.push('<button data-clear="all">Reset</button>');
-  $("filters").hidden = !chips.length;
+  $("filters").hidden = !chips.length || view === "pipeline";
   html("filters", chips.join(""));
   selection = -1;
   geometry = null;
@@ -196,14 +225,16 @@ updateButton();
 $("range").onclick = () => {
   $("custom").hidden = !$("custom").hidden;
   const end = data?.end || Math.floor(Date.now() / 1000);
-  $("custom").elements.start.value = iso(data?.start || end - 86400).slice(0, 16);
-  $("custom").elements.end.value = iso(end).slice(0, 16);
+  $("custom").elements.start.value = wall(data?.start || end - 86400).slice(0, 16);
+  $("custom").elements.end.value = wall(end).slice(0, 16);
 };
 $("custom").onsubmit = (e) => {
   e.preventDefault();
-  const seconds = (k) => Date.parse(e.currentTarget.elements[k].value + "Z") / 1000;
-  const start = seconds("start"),
-    end = seconds("end") + 59;
+  const start = zone().instants(e.currentTarget.elements.start.value)[0];
+  const last = zone().instants(e.currentTarget.elements.end.value).at(-1);
+  if (start === undefined || last === undefined)
+    return notice("That local time does not exist in " + region() + ". Choose another minute.");
+  const end = last + 59;
   if (end < start || end - start >= 90 * 86400)
     return notice("Use a start before the end and select at most 90 days.");
   go({
@@ -229,22 +260,21 @@ $("search").onsubmit = (e) => {
     false,
   );
 };
-$("share").onclick = async () => {
-  const link = new URL(
-    url({
-      start: data.start,
-      end: data.end,
-    }),
-    location.href,
-  ).href;
+async function copyLink(button, changes) {
+  const link = new URL(url(changes), location.href).href;
   try {
     await navigator.clipboard.writeText(link);
-    $("share").textContent = "Copied";
-    setTimeout(() => ($("share").textContent = "Copy link"), 1800);
+    const label = button.dataset.label || button.textContent;
+    button.dataset.label = label;
+    button.textContent = "Copied";
+    setTimeout(() => (button.textContent = label), 1800);
   } catch {
     prompt("Copy this link", link);
   }
-};
+}
+
+$("share").onclick = () =>
+  copyLink($("share"), { start: data.start, end: data.end, period: null });
 
 function page(n) {
   go(
@@ -264,29 +294,37 @@ function notice(message) {
   $("notice").textContent = message;
 }
 function render() {
+  if (view === "pipeline") return renderPipeline(readerSnapshot.report);
   data = snapshot.report;
   logs = snapshot.logs;
   const waitingForRows = view === "events" && !logs;
   $("results").setAttribute("aria-busy", String(waitingForRows));
   $(view).hidden = false;
   $("focus").hidden = true;
-  $("stamp").textContent = waitingForRows
-    ? "Loading…"
-    : paused
-      ? "Paused"
-      : clock(data.now) + " UTC";
-  notice(!data.live ? "Collector heartbeat is stale. Showing the last recorded events." : "");
+  if (waitingForRows) $("stamp").textContent = "Loading…";
+  else refreshStamp(data.now);
+  notice(!data.live ? "No recent check-in from the reader. Showing recorded events." : "");
   $("coverage").textContent =
     data.start < data.coverage
-      ? "Journal coverage begins " +
-        iso(data.coverage).slice(0, 16).replace("T", " ") +
-        " UTC. Earlier activity is unknown."
+      ? "First journal entry " + when(data.coverage) + ". Earlier activity is unknown."
       : "";
   if (view === "overview") {
     if (params.has("ip")) focusIP();
     overview();
   }
-  if (view === "incidents") incidents();
+  if (view === "incidents") {
+    incidents();
+    if (linkedIncident) {
+      const index = data.incidents.findIndex((row) => identity(row) === linkedIncident);
+      linkedIncident = null;
+      if (index >= 0) inspect(index);
+      else
+        drawer(
+          "Incident unavailable",
+          "<p>No incident matches this link in the retained history.</p>",
+        );
+    }
+  }
   if (view === "events" && logs) {
     const p = new URLSearchParams(snapshot.query);
     p.set("end", data.end);
@@ -302,15 +340,19 @@ function render() {
 }
 
 async function load(navigating = false) {
-  // All four views use the same report. Log rows belong to its exact end time.
-  const p = new URLSearchParams(params);
+  // The four activity views can share one report. The reader has its own
+  // clock and must stay accessible even when a report query fails.
+  const system = view === "pipeline";
+  const p = new URLSearchParams(system ? "" : params);
   p.delete("view");
+  p.delete("incident");
   p.sort();
-  const query = p.toString();
-  const matches = query === snapshot?.query;
+  const query = system ? "pipeline" : p.toString();
+  const cached = system ? readerSnapshot : snapshot;
+  const matches = query === cached?.query;
   const available = matches && (view !== "events" || snapshot.logs);
   const reuse =
-    navigating && matches && (paused || performance.now() - snapshot.receivedAt < refreshMs);
+    navigating && matches && (paused || performance.now() - cached.receivedAt < refreshMs);
   if (navigating) {
     if (matches) render();
     else {
@@ -342,6 +384,14 @@ async function load(navigating = false) {
   }
   let fetchingLog = false;
   try {
+    if (system) {
+      const report = await get("pipeline");
+      if (task === request && !task.signal.aborted) {
+        readerSnapshot = { query, report, receivedAt: performance.now() };
+        render();
+      }
+      return;
+    }
     if (!reuse) {
       const report = await get("report");
       if (task !== request || task.signal.aborted) return;
@@ -385,10 +435,10 @@ async function load(navigating = false) {
   }
 }
 setInterval(() => {
-  if (!document.hidden && !paused && !request && !$("drawer").open) load();
+  if (!document.hidden && !paused && !request && !$("drawer").open && !$("zones").open) load();
 }, refreshMs);
 document.onvisibilitychange = () => {
-  if (!document.hidden && !paused && !request && !$("drawer").open) load();
+  if (!document.hidden && !paused && !request && !$("drawer").open && !$("zones").open) load();
 };
 
 function ipButton(ip) {
@@ -444,6 +494,7 @@ function overview() {
     return (diff > 0 ? "+" : "") + num(diff) + " vs previous";
   };
   const active = d.incidents.filter((i) => i.active).length;
+  activityNote(d.activity);
   const stats = [
     ["Rejections", d.events, delta("events", d.events), "events"],
     ["Source IPs", d.sources.length, delta("sources", d.sources.length), "sources"],
@@ -455,7 +506,7 @@ function overview() {
     ],
     [
       "Bans issued",
-      d.bans.filter((b) => b.start >= d.start && !b.restored).length,
+      d.enforcement.issued,
       d.bans.filter((b) => !b.end).length + " still open",
       "bans",
     ],
@@ -479,7 +530,9 @@ function overview() {
       .join(""),
   );
   $("interval").textContent =
-    duration(d.step).replace(" 0s", "").replace(" 0m", "").replace(" 0h", "") + " / UTC";
+    duration(d.step).replace(" 0s", "").replace(" 0m", "").replace(" 0h", "") +
+    " / " +
+    region();
   legend();
   paintMap();
   html("short", incidentTable(d.incidents.slice(0, 5), true));
@@ -529,16 +582,16 @@ function ranks(items, type) {
 function sourceTable(items) {
   return table(
     [
-      ["Source"],
-      ["Network"],
-      ["Last seen", "mono"],
+      ["Source", "source"],
+      ["Network", "network"],
+      ["Last seen", "mono time"],
       ["IP risk", "num", "risk"],
-      ["Events", "num", "events"],
+      ["Events", "num count", "events"],
     ],
     items.map((s) => [
       ipButton(s.ip),
       esc(s.network.code || "—") + (s.network.asn ? " · AS" + s.network.asn : ""),
-      stamp(s.last).slice(0, 11),
+      displayTime(s.last, true),
       '<button class="score" data-risk="' + esc(s.ip) + '">' + s.risk + "/100</button>",
       num(s.count),
     ]),
@@ -573,10 +626,10 @@ function focusIP() {
         [net.country, net.provider, net.asn ? "AS" + net.asn : ""].filter(Boolean).join(" · "),
       ) +
       '</p><p class="sub">' +
-      stamp(s.first) +
+      when(s.first) +
       " – " +
-      stamp(s.last) +
-      " UTC · " +
+      when(s.last) +
+      " · " +
       num(s.count) +
       " events</p>" +
       (s.reputation
@@ -585,8 +638,8 @@ function focusIP() {
           "/100 · " +
           s.reputation.reports +
           " reports · " +
-          stamp(s.reputation.checked) +
-          " UTC</p>"
+          when(s.reputation.checked) +
+          "</p>"
         : "") +
       '<div class="actions">' +
       reputation(s.ip) +
@@ -596,20 +649,21 @@ function focusIP() {
 
 function incidentTable(items, short = false) {
   const headings = [
-    ["Source"],
-    ["Type"],
-    ["Events", "num", "events"],
+    ["Source", "source"],
+    ["Type", "kind"],
+    ["Events", "num count", "events"],
     ["Peak/min", "num optional", "peak/min"],
-    ["Risk", "num", "risk"],
-    ["Last seen", "mono"],
+    ["Risk", "num risk", "risk"],
+    ["Last seen", "mono time"],
+    ["", "inspect"],
   ];
   if (!short)
     headings.splice(
       2,
       0,
-      ["Duration", "mono", "duration"],
-      ["Users", "num", "users"],
-      ["Pattern"],
+      ["Duration", "mono duration", "duration"],
+      ["Users", "num users", "users"],
+      ["Pattern", "peers"],
     );
   return table(
     headings,
@@ -630,7 +684,12 @@ function incidentTable(items, short = false) {
           '">' +
           i.risk +
           "/100</button>",
-        stamp(i.last).slice(0, 11),
+        displayTime(i.last, true),
+        '<button class="trail-link" data-detail="' +
+          data.incidents.indexOf(i) +
+          '" aria-label="View timeline for ' +
+          esc(i.ip) +
+          '">Timeline →</button>',
       ];
       if (!short)
         row.splice(
@@ -642,7 +701,7 @@ function incidentTable(items, short = false) {
         );
       return row;
     }),
-    "No incidents met the detection thresholds.",
+    "No matching incidents.",
   );
 }
 
@@ -651,7 +710,7 @@ function incidents() {
   html(
     "patterns",
     data.patterns.length
-      ? "<h2>Matching activity</h2><p>Different IPs tried the same usernames the same number of times. This can indicate a shared script.</p>" +
+      ? "<h2>Matching activity</h2><p>These IPs tried the same usernames with the same attempt counts.</p>" +
           data.patterns
             .map(
               (p, i) =>
@@ -678,7 +737,8 @@ function incidents() {
   const rows = data.incidents
     .filter((i) => !kind || i.level === kind || (kind === "Matched" && i.peers.length))
     .sort((a, b) => b[sort] - a[sort]);
-  $("incidentcount").textContent = rows.length + " incidents";
+  $("incidentcount").textContent =
+    num(rows.length) + (rows.length === 1 ? " incident" : " incidents");
   html("incidenttable", incidentTable(rows));
 }
 $("sort").onchange = $("kind").onchange = incidents;
@@ -697,16 +757,16 @@ function events(p) {
     "eventtable",
     table(
       [
-        ["Time · UTC", "mono"],
-        ["Source IP"],
-        ["Country"],
-        ["Network"],
-        ["Username"],
-        ["Outcome"],
-        ["Severity"],
+        ["Time · " + esc(offset(data.end)), "mono time"],
+        ["Source IP", "source"],
+        ["Country", "country"],
+        ["Network", "network"],
+        ["Username", "user", "user"],
+        ["Outcome", "outcome"],
+        ["Severity", "kind"],
       ],
       logs.rows.map((e) => [
-        e.utc.slice(5, 19).replace("T", " "),
+        displayTime(Date.parse(e.utc) / 1000),
         ipButton(e.ip),
         '<button data-country="' + esc(e.code || "ZZ") + '">' + esc(e.country) + "</button>",
         e.asn
@@ -726,91 +786,14 @@ function events(p) {
   );
 }
 
-function bans() {
-  const rows = data.bans.filter((b) => !$("openonly").checked || !b.end);
-  $("bancount").textContent = rows.length + " SSH bans";
-  $("banstatus").textContent =
-    (data.now - data.bans_read < 40
-      ? "Log read " + clock(data.bans_read) + " UTC. "
-      : "Fail2Ban log unavailable. ") +
-    (data.bans_since ? "Earliest recorded action " + stamp(data.bans_since) + " UTC. " : "") +
-    "Open means no unban was recorded. Restored bans show time since restoration.";
-  html(
-    "bantable",
-    table(
-      [
-        ["Source"],
-        ["Country"],
-        ["Started · UTC", "mono"],
-        ["Ended · UTC", "mono"],
-        ["Duration", "mono", "duration"],
-        ["State"],
-      ],
-      rows.map((b) => [
-        ipButton(b.ip),
-        esc(b.network.country),
-        stamp(b.start),
-        b.end ? stamp(b.end) : "—",
-        duration((b.end || data.now) - b.start),
-        (b.restored ? "Restored · " : "") + (b.end ? "Released" : "Open"),
-      ]),
-    ),
-  );
-}
-$("openonly").onchange = bans;
-
 function drawer(title, body) {
+  if ($("results").getAttribute("aria-busy") !== "true") request?.abort();
   $("detailtitle").textContent = title;
   $("detail").innerHTML = body;
   $("drawer").showModal();
   $("drawer").scrollTop = 0;
 }
 
-function inspect(i) {
-  const item = data.incidents[i];
-  const reason =
-    item.level === "Slow"
-      ? "At least ten low-frequency rejections spanning an hour within one day. Totals include low-frequency activity across the selection."
-      : "Rejections grouped by source, with gaps no longer than " + data.window + " seconds.";
-  drawer(
-    "Incident details",
-    "<h3>" +
-      ipButton(item.ip) +
-      "</h3><p>" +
-      stamp(item.first) +
-      " – " +
-      stamp(item.last) +
-      " UTC</p>" +
-      badge(item.level) +
-      " · " +
-      num(item.count) +
-      " events · " +
-      item.peak +
-      " peak/min<p>" +
-      reason +
-      "</p><h3>Risk " +
-      item.risk +
-      " / 100</h3>" +
-      Object.entries(item.parts)
-        .map(([name, value]) => '<div class="fact">' + name + "<b>+" + value + "</b></div>")
-        .join("") +
-      '<p>Priority for review. <a class="textlink" href="/docs">Scoring rules</a></p><h3>Top usernames</h3>' +
-      ranks(
-        Object.entries(item.targets).sort((a, b) => b[1] - a[1]),
-        "user",
-      ) +
-      (item.peers.length
-        ? '<h3>Matching sources</h3><div class="actions">' +
-          item.peers.map(ipButton).join("") +
-          "</div>"
-        : "") +
-      '<div class="actions"><button data-session="' +
-      i +
-      '">Events in interval →</button>' +
-      reputation(item.ip) +
-      "</div>",
-  );
-}
 $("close").onclick = () => $("drawer").close();
 $("drawer").onclick = (e) => {
   if (e.target === $("drawer") && e.clientX < $("drawer").getBoundingClientRect().left)
@@ -904,6 +887,8 @@ document.addEventListener("click", (e) => {
     );
   }
   if (d.detail) inspect(+d.detail);
+  if (d.hour) openHour(+d.hour);
+  if (d.window) openHour(+d.window, +d.stop, d.source);
   if (d.session) {
     const item = data.incidents[d.session];
     go({
@@ -1018,7 +1003,7 @@ function draw() {
     );
     ctx.textAlign = i === 0 ? "left" : i === ticks ? "right" : "center";
     ctx.fillText(
-      data.step >= 3600 ? iso(time).slice(5, 10) : clock(time).slice(0, 5),
+      data.step >= 3600 ? wall(time).slice(5, 10) : clock(time).slice(0, 5),
       left + ((w - left - 3) * i) / ticks,
       h - 5,
     );
@@ -1027,7 +1012,8 @@ function draw() {
   tip.hidden = !series[selection];
   if (!tip.hidden) {
     const t = data.origin + selection * data.step;
-    const label = stamp(Math.max(t, data.start)).slice(0, -3) + " UTC";
+    const label =
+      stamp(Math.max(t, data.start)).slice(0, -3) + " " + offset(Math.max(t, data.start));
     tip.textContent =
       label +
       "\n" +
@@ -1140,4 +1126,13 @@ function paintMap() {
     }
   }
 }
+$("openonly").onchange = bans;
+$("drawer").onclose = () => {
+  if ($("drawer").open) return;
+  trailRequest?.abort();
+  if (params.has("incident")) {
+    history.replaceState(null, "", url({ incident: null }));
+    params.delete("incident");
+  }
+};
 route();

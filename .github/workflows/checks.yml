@@ -20,4 +20,5 @@ jobs:
       - run: python -m ruff format --check sshwatch scripts tests
       - run: python -m pytest -q
       - run: bash -n deploy/update-geo.sh
-      - run: node --check console/app.js
+      - run: for file in console/*.js; do node --check "$file"; done
+      - run: node --test tests/*.test.cjs
