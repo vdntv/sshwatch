@@ -57,7 +57,11 @@ def traffic(db, end, coverage, history=1):
         "SELECT last_heartbeat,resumed FROM reader_gaps WHERE resumed>=? AND last_heartbeat<?",
         (since, stop),
     )
-    missing = set()
+    # A stopped reader cannot record its own gap until it returns. Exclude
+    # any complete hour already affected, even before there is a gap row.
+    state = db.execute("SELECT heartbeat FROM state WHERE id=1").fetchone()
+    cutoff = (state[0] + STALE) // HOUR * HOUR if state else since
+    missing = set(range(max(since, cutoff), stop, HOUR))
     for last, resumed in gaps:
         missing.update(
             range(max(since, (last + STALE) // HOUR * HOUR), min(stop, resumed), HOUR)

@@ -94,6 +94,19 @@ class IncidentQuery(Filters):
     offset: int = Field(0, ge=0, le=10000000)
 
 
+def milestones(seq, info):
+    """Keep the first threshold crossings visible even in a long incident."""
+    yield dict(ts=seq[0][0], action="first", username=seq[0][1])
+    for action in ("high", "critical"):
+        needed = info[action + "_threshold"]
+        for i in range(needed - 1, len(seq)):
+            if seq[i][0] - seq[i + 1 - needed][0] <= info["window"]:
+                yield dict(ts=seq[i][0], action=action, count=needed)
+                break
+    if len(seq) > 1:
+        yield dict(ts=seq[-1][0], action="last", username=seq[-1][1])
+
+
 def incident(db, f, network, status, now):
     start, end = f.bounds(now)
     info = status(db, now)
@@ -124,9 +137,15 @@ def incident(db, f, network, status, now):
             entries.append(dict(ts=issued, action="restore" if restored else "ban"))
             if released is not None and released <= end:
                 entries.append(dict(ts=released, action="release"))
+        # The short timeline needs only the first few jail actions. The full
+        # record list remains available in chronological order, 50 at a time.
+        actions = entries[len(seq) :]
+        summary = list(milestones(seq, info)) + actions[:8]
         entries.sort(key=lambda e: e["ts"])
         return dict(
             ip=source,
+            milestones=sorted(summary, key=lambda e: e["ts"]),
+            remaining_actions=max(0, len(actions) - 8),
             first=f.first,
             last=f.last,
             level=level,

@@ -97,6 +97,17 @@ def test_full_hours_exclude_partial_windows_and_heartbeat_gaps(db):
     assert pipeline.traffic(db, NOW, hour - 170 * 3600)[0]["count"] is None
 
 
+def test_open_gap_makes_a_quiet_hour_unknown_before_recovery(db):
+    hour = NOW // 3600 * 3600 - 3600
+    db.execute("UPDATE state SET heartbeat=?", (hour + 60,))
+    latest = pipeline.traffic(db, NOW, hour - 180 * 3600, history=2)
+    assert latest[-2]["count"] == 0
+    assert latest[-1]["count"] is None
+    assert latest[-1]["unusual"] is None
+    pipeline.pulse(db, NOW, 1, 4096, (600, 3, 6), NOW)
+    assert pipeline.traffic(db, NOW, hour - 180 * 3600, history=2) == latest
+
+
 def test_timeline_keeps_session_membership_and_honors_cutoff(db):
     t = NOW - 16000
     slow = [t + i * 1300 for i in range(11)]
@@ -110,6 +121,7 @@ def test_timeline_keeps_session_membership_and_honors_cutoff(db):
     assert r["level"] == "Slow"
     assert [e["ts"] for e in r["entries"] if e["action"] == "rejection"] == slow
     assert r["total"] == 13
+    assert [e["action"] for e in r["milestones"]] == ["first", "ban", "release", "last"]
     args.update(first=burst[0], last=burst[-1], end=t + 720)
     r = client.get("/api/incident", params=args).json()
     assert [e["action"] for e in r["entries"]] == ["rejection"] * 3 + ["ban"]
@@ -125,9 +137,29 @@ def test_paged_evidence_disappears_after_exclusion(db):
     first = client.get("/api/incident", params=args).json()
     second = client.get("/api/incident", params=args | {"offset": 50}).json()
     assert [e["ts"] for e in first["entries"] + second["entries"]] == list(range(t, t + 90))
+    assert first["milestones"] == second["milestones"]
+    assert [(e["action"], e["ts"]) for e in first["milestones"]] == [
+        ("first", t),
+        ("high", t + 2),
+        ("critical", t + 5),
+        ("last", t + 89),
+    ]
     collector.exclude(db, b"test", IP)
     db.commit()
     assert client.get("/api/incident", params=args).status_code == 404
+
+
+def test_first_crossing_in_a_sliding_window(db):
+    t = NOW - 1000
+    insert(db, [t, t + 500, t + 601, t + 602])
+    for i in range(5):
+        db.execute("INSERT INTO bans VALUES(?,?,?,0)", (IP, t + 620 + 2 * i, t + 621 + 2 * i))
+    db.commit()
+    args = dict(source=IP, first=t, last=t + 602)
+    report = TestClient(api.app).get("/api/incident", params=args).json()
+    assert report["milestones"][1] == dict(action="high", ts=t + 602, count=3)
+    assert report["remaining_actions"] == 2
+    assert len(report["entries"]) == 14
 
 
 def test_traces_and_metrics_do_not_contain_identifiers(db, monkeypatch):
