@@ -13,16 +13,19 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, IPvAnyAddress
 
-from sshwatch import reporting
+from sshwatch import pipeline, reporting, telemetry
 
 DB = "file:data/watch3.db?mode=ro"
 app = FastAPI(
     title="SSHWatch",
-    version="3.0.0",
+    version="3.1.0",
+    lifespan=telemetry.lifespan,
     docs_url=None,
     redoc_url=None,
     description="Public SSH rejection events. Times are Unix seconds in UTC.",
 )
+app.state.database = DB
+app.add_middleware(telemetry.Requests)
 app.mount("/console", StaticFiles(directory="console"), name="console")
 Period = Literal["1h", "24h", "7d"]
 STEPS = {"1h": (60, 60), "24h": (1800, 48), "7d": (10800, 56)}
@@ -118,7 +121,11 @@ class Results(BaseModel):
 @contextmanager
 def snapshot():
     try:
-        with closing(sqlite3.connect(DB, uri=True, timeout=1, check_same_thread=False)) as db:
+        with closing(
+            sqlite3.connect(
+                DB, uri=True, timeout=1, check_same_thread=False, factory=telemetry.Connection
+            )
+        ) as db:
             db.row_factory = sqlite3.Row
             db.execute("BEGIN")
             yield db
@@ -130,8 +137,9 @@ def status(db, now):
     row = db.execute("SELECT heartbeat,seconds,high,critical FROM state").fetchone()
     if not row:
         raise HTTPException(503, "Collector starting")
+    recovering = db.execute("SELECT 1 FROM metadata WHERE name='catching_up'").fetchone()
     return {
-        "live": 0 <= now - row[0] < 40,
+        "live": 0 <= now - row[0] < pipeline.STALE and recovering is None,
         "window": row[1],
         "high_threshold": row[2],
         "critical_threshold": row[3],
@@ -146,6 +154,13 @@ def health():
         if not status(db, int(time()))["live"]:
             raise HTTPException(503, "Collector offline")
     return {"status": "ok"}
+
+
+@app.get("/api/pipeline")
+def pipeline_status():
+    """Reader heartbeat, observed gaps, intake and hourly baselines for this host."""
+    with snapshot() as db:
+        return pipeline.details(db, int(time()))
 
 
 @app.head("/api/summary", include_in_schema=False)

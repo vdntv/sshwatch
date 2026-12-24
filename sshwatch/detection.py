@@ -25,35 +25,42 @@ def score(total, fast, targets, span, matched):
     }
 
 
+def sessions(rows, window, high, critical):
+    """Yield the same session membership for scoring and the evidence view."""
+    series = []
+    for row in rows:
+        if not series or row[0] - series[-1][-1][0] > window:
+            series.append([])
+        series[-1].append(row)
+    residual = []
+    for seq in series:
+        burst = peak((e[0] for e in seq), window)
+        if burst < high:
+            residual.extend(seq)
+        else:
+            yield "Critical" if burst >= critical else "High", seq
+    # Keep low-frequency records separate from any intervening bursts.
+    start = 0
+    for i, event in enumerate(residual):
+        while residual[start][0] < event[0] - 86400:
+            start += 1
+        if i - start >= 9 and event[0] - residual[start][0] >= 3600:
+            yield "Slow", residual
+            break
+
+
 def detect(groups, window, high, critical, end):
     incidents = []
     patterns = defaultdict(list)
     for ip, rows in groups.items():
-        series = []
-        for row in rows:
-            if not series or row[0] - series[-1][-1][0] > window:
-                series.append([])
-            series[-1].append(row)
-        residual = []
-        for seq in series:
-            burst = peak((e[0] for e in seq), window)
-            if burst < high:
-                residual.extend(seq)
-                continue
-            item = describe(ip, seq, "Critical" if burst >= critical else "High", end, window)
+        for level, seq in sessions(rows, window, high, critical):
+            item = describe(ip, seq, level, end, window)
             incidents.append(item)
+            if level == "Slow":
+                continue
             hist = Counter(e[1] for e in seq)
             if len(seq) >= 12 and len(hist) >= 3 and not any(x.startswith("[") for x in hist):
                 patterns[tuple(sorted(hist.items()))].append(item)
-        # Disjoint groups of low-frequency failures spread over an hour or longer.
-        if len(residual) >= 10 and residual[-1][0] - residual[0][0] >= 3600:
-            for_start = 0
-            for i, event in enumerate(residual):
-                while residual[for_start][0] < event[0] - 86400:
-                    for_start += 1
-                if i - for_start >= 9 and event[0] - residual[for_start][0] >= 3600:
-                    incidents.append(describe(ip, residual, "Slow", end, window))
-                    break
     campaigns = []
     for signature, items in patterns.items():
         ips = sorted({i["ip"] for i in items})

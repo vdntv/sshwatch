@@ -54,3 +54,15 @@ CREATE TABLE IF NOT EXISTS state (
     critical INTEGER,
     checkpoint TEXT
 );
+
+-- These rows describe the reader itself. Do not infer missing log entries from quiet SSH traffic.
+CREATE TABLE IF NOT EXISTS reader_minutes (
+    minute INTEGER PRIMARY KEY,
+    polls INTEGER NOT NULL DEFAULT 0,
+    ingested INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS reader_gaps (
+    last_heartbeat INTEGER PRIMARY KEY,
+    resumed INTEGER NOT NULL
+);

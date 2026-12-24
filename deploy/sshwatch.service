@@ -5,6 +5,8 @@ Wants=sshwatch-collector.service
 
 [Service]
 User=sshwatch-web
+Environment=SSHWATCH_METRICS_PORT=9743
+EnvironmentFile=-/etc/default/sshwatch-web
 WorkingDirectory=/opt/sshwatch
 ExecStart=/opt/sshwatch/.venv/bin/python -B -m uvicorn sshwatch.api:app --host 127.0.0.1 --port 8743 --no-access-log --no-server-header
 Restart=always

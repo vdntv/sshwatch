@@ -19,6 +19,9 @@ def test_local_start_and_replay(tmp_path):
     journal.write_text(
         """#!/usr/bin/env python3
 import json, sys, time
+if '-n' in sys.argv:
+    print(json.dumps({'__REALTIME_TIMESTAMP': str(int(time.time()) * 1000000)}))
+    sys.exit(0)
 if '--follow' not in sys.argv:
     sys.exit(1)
 row = {
@@ -50,7 +53,7 @@ time.sleep(60)
                         f"http://127.0.0.1:{port}/api/summary", timeout=2
                     ) as response:
                         result = json.load(response)
-                    if result["events"]:
+                    if result["events"] and result["live"]:
                         break
                 except urllib.error.URLError:
                     pass

@@ -11,6 +11,7 @@ import subprocess
 import time
 from pathlib import Path
 
+from sshwatch import pipeline
 from sshwatch.enforcement import BanReader
 
 DAY = 86400
@@ -107,11 +108,13 @@ def ingest(db, key, record, archive=None):
         + 1
     )
     severity = "critical" if count >= CRITICAL else "high" if count >= HIGH else "observed"
-    db.execute(
+    inserted = db.execute(
         """INSERT OR IGNORE INTO events(cursor,ts,source,target,outcome,severity)
                   VALUES(?,?,?,?,?,?)""",
         (record["__CURSOR"], ts, source, target, outcome, severity),
     )
+    if inserted.rowcount:
+        pipeline.record_ingestion(db, ts, int(time.time()))
 
 
 def journal_fields():
@@ -165,6 +168,8 @@ def main():
         *journal_fields(),
     ]
     with db:
+        db.execute("REPLACE INTO metadata VALUES('catching_up',1)")
+    with db:
         for value in os.getenv("PRIVATE_IPS", "").split():
             addr = ipaddress.ip_address(value)
             addr = str(getattr(addr, "ipv4_mapped", None) or addr)
@@ -174,6 +179,22 @@ def main():
                 ingest(db, key, json.loads(line))
             if seed.wait() not in (0, 1):
                 raise RuntimeError("Could not read SSH login history")
+    # Mark the current end before following. A heartbeat during a backfill
+    # would make partial history look complete to API readers.
+    head = subprocess.check_output(
+        [
+            "journalctl",
+            "--no-pager",
+            "--since",
+            f"@{start}",
+            "-n",
+            "1",
+            "--output=json",
+            "--output-fields=__REALTIME_TIMESTAMP",
+            *journal_fields(),
+        ]
+    ).strip()
+    until = int(json.loads(head)["__REALTIME_TIMESTAMP"]) if head else 0
     child = subprocess.Popen(cmd, stdout=subprocess.PIPE)
     buf = b""
     checkpoint = int(state[0]) if state else start
@@ -188,13 +209,15 @@ def main():
                 for line in lines:
                     record = json.loads(line)
                     checkpoint = timestamp(record)
+                    if until and int(record["__REALTIME_TIMESTAMP"]) >= until:
+                        until = 0
                     db.execute(
                         "INSERT OR IGNORE INTO metadata VALUES('coverage',?)",
                         (checkpoint,),
                     )
                     ingest(db, key, record, archive)
         now = int(time.time())
-        if now >= refresh:
+        if not until and now >= refresh:
             with db, archive:
                 reader.sync(db, key, now)
                 if now >= prune:
@@ -202,10 +225,19 @@ def main():
                     db.execute("DELETE FROM bans WHERE started < ?", (now - 90 * DAY,))
                     db.execute("DELETE FROM reputation WHERE checked < ?", (now - 7 * DAY,))
                     db.execute("DELETE FROM events WHERE ts < ?", (now - 90 * DAY,))
+                    db.execute("DELETE FROM reader_minutes WHERE minute < ?", (now - 2 * DAY,))
+                    db.execute("DELETE FROM reader_gaps WHERE resumed < ?", (now - 90 * DAY,))
                     prune = now + 3600
-                db.execute(
-                    "REPLACE INTO state VALUES(1,?,?,?,?,?)",
-                    (now, WINDOW, HIGH, CRITICAL, checkpoint),
+                rss = int(Path("/proc/self/statm").read_text().split()[1]) * os.sysconf(
+                    "SC_PAGE_SIZE"
+                )
+                pipeline.pulse(
+                    db,
+                    now,
+                    int(time.process_time() * 1000),
+                    rss,
+                    (WINDOW, HIGH, CRITICAL),
+                    checkpoint,
                 )
             refresh = now + 10
 
