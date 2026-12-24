@@ -3,6 +3,27 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link
+      rel="preload"
+      href="/console/fonts/sans-600.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/console/fonts/sans-400.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/console/fonts/mono-400.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <link rel="stylesheet" href="/console/app.css" />
     <link rel="icon" href="/console/mark.svg" />
     <script src="/console/theme.js"></script>
@@ -11,7 +32,7 @@
   <body>
     <main class="shell docs">
       <a class="brand" href="/">
-        <img alt="" src="/console/mark.svg" />
+        <img alt="" src="/console/mark.svg" width="30" height="27" />
         SSHWatch
       </a>
       <div class="toolbar">
@@ -19,60 +40,61 @@
         <a href="/">Return to overview</a>
       </div>
       <p>
-        All times are UTC. A rejection is one recorded authentication failure, unknown username or
-        authentication limit. One connection may produce multiple records. Public results omit
-        successful login sources, nonpublic IPs and raw messages. The counts describe the public
-        subset.
+        All times are UTC. A rejection is one recorded authentication failure, unknown username
+        or authentication limit. One connection may produce multiple records. Public results
+        omit successful login sources, nonpublic IPs and raw messages. The counts describe the
+        public subset.
       </p>
       <h2>Investigate a spike</h2>
       <p>
-        Select a bar to see the records in that interval. Keyboard users can move along the chart
-        with the arrow keys and press Enter. A country opens its event log. A source IP opens its
-        history within the current interval. Select the risk score to inspect the calculation,
-        matching sources and usernames.
+        Select a bar to see the records in that interval. Keyboard users can move along the
+        chart with the arrow keys and press Enter. A country opens its event log. A source IP
+        opens its history within the current interval. Select the risk score to inspect the
+        calculation, matching sources and usernames.
       </p>
       <p>
         The time controls select rolling periods. The calendar accepts fixed UTC dates. “vs
-        previous” compares the preceding equal period only if the journal covers it. The horizontal
-        strip under missing buckets marks unavailable history. Charts use the earliest retained
-        journal timestamp as a coverage estimate. Retention gaps within this range may be
-        undetectable.
+        previous” compares the preceding equal period only if the journal covers it. The
+        horizontal strip under missing buckets marks unavailable history. Charts use the
+        earliest retained journal timestamp as a coverage estimate. Retention gaps within this
+        range may be undetectable.
       </p>
       <h2>Incidents</h2>
       <p>
-        Each IP starts a new session after a gap longer than the detection window. The highest count
-        inside a rolling window determines the session type. The defaults are High at 3 failures and
-        Critical at 6 within 600 seconds. The
+        Each IP starts a new session after a gap longer than the detection window. The highest
+        count inside a rolling window determines the session type. The defaults are High at 3
+        failures and Critical at 6 within 600 seconds. The
         <a href="/api/summary">summary</a>
-        gives the current settings. Individual records retain their original labels. Active sessions
-        have a last event within one window of the selected end.
+        gives the current settings. Individual records retain their original labels. Active
+        sessions have a last event within one window of the selected end.
       </p>
       <p>
-        Slow groups collect a source’s below-threshold sessions when at least ten of those failures
-        span an hour or more within a day. The group includes all below-threshold sessions for that
-        IP in the selection. Matching activity requires at least two sources, twelve events per
-        session and three named usernames with exactly the same per-user counts. This is a
-        similarity signal. Common scanning software can produce the same pattern independently.
+        Slow groups collect a source’s below-threshold sessions when at least ten of those
+        failures span an hour or more within a day. The group includes all below-threshold
+        sessions for that IP in the selection. Matching activity requires at least two sources,
+        twelve events per session and three named usernames with exactly the same per-user
+        counts. This is a similarity signal. Common scanning software can produce the same
+        pattern independently.
       </p>
       <p>
-        Filtering changes the evidence used to group incidents. A time boundary can split a session.
-        Filtered log exports retain original event labels.
+        Filtering changes the evidence used to group incidents. A time boundary can split a
+        session. Filtered log exports retain original event labels.
       </p>
       <h2>Risk score</h2>
       <p>
         Risk ranks incidents and sources for review. IP scores use all selected events for an
         address. Incident scores use only the group’s events. Comparing one IP alone removes the
-        shared-pattern bonus. It does not estimate the probability of compromise. Add 2 points per
-        event (up to 30), 3 per event at the busiest rolling minute (up to 30), 3 per distinct
-        username (up to 15), 1 per full ten minutes of activity (up to 10), and 15 for a matching
-        pattern. The maximum is 100.
+        shared-pattern bonus. It does not estimate the probability of compromise. Add 2 points
+        per event (up to 30), 3 per event at the busiest rolling minute (up to 30), 3 per
+        distinct username (up to 15), 1 per full ten minutes of activity (up to 10), and 15 for
+        a matching pattern. The maximum is 100.
       </p>
       <h2>Fail2Ban</h2>
       <p>
-        SSH jail bans and releases come from the local Fail2Ban action log. A missing release leaves
-        an open record. The current firewall may differ if there are gaps or restarts. Bans issued
-        counts new bans in the period. History includes bans overlapping it. Only time, IP, network
-        and country apply to ban filtering.
+        SSH jail bans and releases come from the local Fail2Ban action log. A missing release
+        leaves an open record. The current firewall may differ if there are gaps or restarts.
+        Bans issued counts new bans in the period. History includes bans overlapping it. Only
+        time, IP, network and country apply to ban filtering.
       </p>
       <h2>Read-only API</h2>
       <p>
@@ -87,8 +109,8 @@
       <p>
         <code>GET /api/report</code>
         returns incidents, score components, matching sessions, source networks, country counts,
-        bans and the timeline. Each three-value bucket counts Observed, High and Critical records
-        respectively. The first bucket starts at
+        bans and the timeline. Each three-value bucket counts Observed, High and Critical
+        records respectively. The first bucket starts at
         <code>origin</code>
         . Each spans
         <code>step</code>
@@ -138,7 +160,8 @@
         <a href="https://db-ip.com/">DB-IP</a>
         Lite under
         <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
-        . Network ownership cannot identify an individual. Small countries may be absent from this
+        . Network ownership cannot identify an individual. Small countries may be absent from
+        this
         <a href="https://www.naturalearthdata.com/">Natural Earth</a>
         map. The full country list includes all matched regions. Fonts are
         <a href="/console/fonts/LICENSE.txt">IBM Plex</a>

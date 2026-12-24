@@ -1,27 +1,27 @@
 @font-face {
   font-family: Plex;
   src: url(fonts/sans-400.woff2);
-  font-display: swap;
+  font-display: optional;
 }
 
 @font-face {
   font-family: Plex;
   src: url(fonts/sans-600.woff2);
   font-weight: 600 900;
-  font-display: swap;
+  font-display: optional;
 }
 
 @font-face {
   font-family: Code;
   src: url(fonts/mono-400.woff2);
-  font-display: swap;
+  font-display: optional;
 }
 
 @font-face {
   font-family: Code;
   src: url(fonts/mono-600.woff2);
   font-weight: 600 900;
-  font-display: swap;
+  font-display: optional;
 }
 
 :root {
@@ -38,8 +38,15 @@
   --high: #c88927;
   --critical: #ca4223;
   --hover: #e5ebe6;
-  --mono: Code, monospace;
+  --mono: Code, ui-monospace, "Liberation Mono", Consolas, monospace;
+  scrollbar-gutter: stable;
   color-scheme: light;
+}
+
+@supports not (scrollbar-gutter: stable) {
+  html {
+    overflow-y: scroll;
+  }
 }
 
 :root[data-theme="dark"] {
@@ -73,7 +80,7 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-body:has(dialog[open]) {
+:root:has(dialog[open]) {
   overflow: hidden;
 }
 
@@ -215,11 +222,12 @@ nav a {
   color: var(--mute);
   position: relative;
   font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 nav a[aria-current] {
   color: var(--ink);
-  font-weight: 600;
 }
 
 nav a[aria-current]:after {
@@ -304,6 +312,59 @@ footer,
 
 .clock {
   gap: 4px;
+}
+
+#stamp {
+  min-width: 12ch;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.console,
+#workspace,
+#results {
+  display: flex;
+  flex-direction: column;
+}
+
+.console {
+  min-height: 100vh;
+  min-height: 100svh;
+}
+
+#workspace,
+#results {
+  flex: 1 0 auto;
+  margin-block: 0;
+}
+
+/* Reserve the toolbar on deep links until the correct title and range are set. */
+.toolbar[inert],
+.toolbar[inert] ~ #results {
+  visibility: hidden;
+}
+
+#results[aria-busy="true"] > :not(#events, #coverage),
+#results[aria-busy="true"] #events > :not(#search) {
+  display: none;
+}
+
+#results[aria-busy="true"]:has(#events[hidden])::before {
+  content: "";
+  display: block;
+  border-top: 1px solid var(--rule);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #results[aria-busy="false"] {
+    animation: reveal 120ms ease-out;
+  }
+
+  @keyframes reveal {
+    from {
+      opacity: 0.7;
+    }
+  }
 }
 
 .period {
@@ -810,6 +871,7 @@ summary {
 }
 
 footer {
+  margin-top: auto;
   padding: 22px 0 32px;
   font-size: 12px;
   flex-wrap: wrap;
@@ -1048,14 +1110,8 @@ code {
     flex-wrap: wrap;
   }
 
-  .host {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 3px 15px;
-  }
-
   .host > div {
+    margin-top: 4px;
     font-size: 11px;
   }
 

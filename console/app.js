@@ -54,6 +54,8 @@ const outcomes = {
 };
 const levels = ["Observed", "High", "Critical"];
 const paint = ["--bar", "--high", "--critical"];
+const refreshMs = 10000;
+let snapshot, pendingQuery;
 let params,
   view,
   data,
@@ -114,7 +116,8 @@ function switchView(name) {
   const changes = {
     view: name,
   };
-  if (name === "bans") for (const k of ["username", "severity", "q", "outcome"]) changes[k] = null;
+  if (name === "bans")
+    for (const k of ["username", "severity", "q", "outcome"]) changes[k] = null;
   go(changes);
 }
 
@@ -125,7 +128,8 @@ function route() {
   if (!Object.hasOwn(views, view)) view = "overview";
   document.title = views[view] + " · SSHWatch";
   $("title").textContent = views[view];
-  for (const name of Object.keys(views)) $(name).hidden = view !== name;
+  $("toolbar").removeAttribute("inert");
+  for (const name of Object.keys(views)) $(name).hidden = true;
   all("nav a").forEach((a) => {
     if (a.dataset.view === view) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
@@ -164,10 +168,10 @@ function route() {
   if (chips.length > 1) chips.push('<button data-clear="all">Reset</button>');
   $("filters").hidden = !chips.length;
   html("filters", chips.join(""));
-  $("focus").hidden = true;
-  selected(-1);
+  selection = -1;
+  geometry = null;
   visible = [true, true, true];
-  load();
+  load(true);
 }
 window.onpopstate = route;
 $("morefilters").onclick = () => {
@@ -179,7 +183,7 @@ $("pause").onclick = () => {
   paused = !paused;
   updateButton();
   if (!paused) load();
-  else request?.abort();
+  else if ($("results").getAttribute("aria-busy") !== "true") request?.abort();
 };
 
 function updateButton() {
@@ -259,12 +263,70 @@ function notice(message) {
   $("notice").hidden = !message;
   $("notice").textContent = message;
 }
-async function load() {
-  request?.abort();
-  const task = (request = new AbortController());
-  const timeout = setTimeout(() => task.abort("timeout"), 12000);
+function render() {
+  data = snapshot.report;
+  logs = snapshot.logs;
+  const waitingForRows = view === "events" && !logs;
+  $("results").setAttribute("aria-busy", String(waitingForRows));
+  $(view).hidden = false;
+  $("focus").hidden = true;
+  $("stamp").textContent = waitingForRows
+    ? "Loading…"
+    : paused
+      ? "Paused"
+      : clock(data.now) + " UTC";
+  notice(!data.live ? "Collector heartbeat is stale. Showing the last recorded events." : "");
+  $("coverage").textContent =
+    data.start < data.coverage
+      ? "Journal coverage begins " +
+        iso(data.coverage).slice(0, 16).replace("T", " ") +
+        " UTC. Earlier activity is unknown."
+      : "";
+  if (view === "overview") {
+    if (params.has("ip")) focusIP();
+    overview();
+  }
+  if (view === "incidents") incidents();
+  if (view === "events" && logs) {
+    const p = new URLSearchParams(snapshot.query);
+    p.set("end", data.end);
+    events(p);
+  }
+  if (view === "bans") bans();
+  html(
+    "countrylist",
+    data.countries
+      .map(([code, name]) => '<option value="' + esc(code) + '">' + esc(name) + "</option>")
+      .join(""),
+  );
+}
+
+async function load(navigating = false) {
+  // All four views use the same report. Log rows belong to its exact end time.
   const p = new URLSearchParams(params);
   p.delete("view");
+  p.sort();
+  const query = p.toString();
+  const matches = query === snapshot?.query;
+  const available = matches && (view !== "events" || snapshot.logs);
+  const reuse =
+    navigating && matches && (paused || performance.now() - snapshot.receivedAt < refreshMs);
+  if (navigating) {
+    if (matches) render();
+    else {
+      $("results").setAttribute("aria-busy", "true");
+      $("stamp").textContent = "Loading…";
+      $("coverage").textContent = "";
+      notice("");
+    }
+  }
+  // A pending report can finish for the latest tab without restarting the query.
+  if (request && !request.signal.aborted && query === pendingQuery) return;
+  request?.abort();
+  if (reuse && available) return;
+  pendingQuery = query;
+  const task = (request = new AbortController());
+  const timeout = setTimeout(() => task.abort("timeout"), 12000);
   async function get(endpoint) {
     const r = await fetch("/api/" + endpoint + "?" + p, {
       signal: task.signal,
@@ -278,41 +340,37 @@ async function load() {
       );
     return r.json();
   }
+  let fetchingLog = false;
   try {
-    const d = await get("report");
-    if (task !== request) return;
-    p.set("end", d.end);
-    const rows = view === "events" ? await get("log") : null;
-    if (task !== request) return;
-    data = d;
-    logs = rows;
-    $(view).hidden = false;
-    $("stamp").textContent = paused ? "Paused" : clock(d.now) + " UTC";
-    notice(!d.live ? "Collector heartbeat is stale. Showing the last recorded events." : "");
-    $("coverage").textContent =
-      d.start < d.coverage
-        ? "Journal coverage begins " +
-          iso(d.coverage).slice(0, 16).replace("T", " ") +
-          " UTC. Earlier activity is unknown."
-        : "";
-    if (view === "overview") overview();
-    if (view === "incidents") incidents();
-    if (view === "events") events(p);
-    if (view === "bans") bans();
-    if (params.has("ip") && view === "overview") focusIP();
-    html(
-      "countrylist",
-      data.countries
-        .map(([code, name]) => '<option value="' + esc(code) + '">' + esc(name) + "</option>")
-        .join(""),
-    );
+    if (!reuse) {
+      const report = await get("report");
+      if (task !== request || task.signal.aborted) return;
+      snapshot = { query, report, receivedAt: performance.now() };
+      if (view === "events" && $("results").getAttribute("aria-busy") === "true") render();
+    }
+    if (view === "events") {
+      fetchingLog = true;
+      p.set("end", snapshot.report.end);
+      const rows = await get("log");
+      if (task !== request || task.signal.aborted) return;
+      snapshot.logs = rows;
+      if (view !== "events") return;
+    }
+    render();
   } catch (error) {
+    if (fetchingLog && view !== "events") return;
     if (task === request && error.name !== "AbortError") {
-      if (error.message.startsWith("Check your")) {
+      const invalid = error.message?.startsWith("Check your");
+      if (!available || invalid) {
+        $("results").setAttribute("aria-busy", "false");
+        $("coverage").textContent = "";
+        $("focus").hidden = true;
         if (view === "events") {
+          $("events").hidden = false;
           html("eventtable", "");
-          $("eventcount").textContent = "Check filters";
-          $("next").disabled = $("prev").disabled = true;
+          $("eventcount").textContent = invalid ? "Check filters" : "Events unavailable";
+          $("page").textContent = "";
+          $("next").disabled = $("prev").disabled = $("share").disabled = true;
           $("csv").removeAttribute("href");
           $("json").removeAttribute("href");
         } else $(view).hidden = true;
@@ -328,7 +386,7 @@ async function load() {
 }
 setInterval(() => {
   if (!document.hidden && !paused && !request && !$("drawer").open) load();
-}, 10000);
+}, refreshMs);
 document.onvisibilitychange = () => {
   if (!document.hidden && !paused && !request && !$("drawer").open) load();
 };
@@ -423,7 +481,6 @@ function overview() {
   $("interval").textContent =
     duration(d.step).replace(" 0s", "").replace(" 0m", "").replace(" 0h", "") + " / UTC";
   legend();
-  draw();
   paintMap();
   html("short", incidentTable(d.incidents.slice(0, 5), true));
   html("targets", ranks(d.targets.slice(0, 5), "user"));
@@ -442,6 +499,7 @@ function overview() {
       )
       .join("") || empty("No bans during this interval."),
   );
+  draw();
 }
 
 function ranks(items, type) {
@@ -511,7 +569,9 @@ function focusIP() {
       '">Risk ' +
       s.risk +
       '/100</button></h2><button data-clear="ip">All sources ×</button></div><p class="note">' +
-      esc([net.country, net.provider, net.asn ? "AS" + net.asn : ""].filter(Boolean).join(" · ")) +
+      esc(
+        [net.country, net.provider, net.asn ? "AS" + net.asn : ""].filter(Boolean).join(" · "),
+      ) +
       '</p><p class="sub">' +
       stamp(s.first) +
       " – " +
@@ -544,7 +604,13 @@ function incidentTable(items, short = false) {
     ["Last seen", "mono"],
   ];
   if (!short)
-    headings.splice(2, 0, ["Duration", "mono", "duration"], ["Users", "num", "users"], ["Pattern"]);
+    headings.splice(
+      2,
+      0,
+      ["Duration", "mono", "duration"],
+      ["Users", "num", "users"],
+      ["Pattern"],
+    );
   return table(
     headings,
     items.map((i) => {
@@ -619,6 +685,7 @@ $("sort").onchange = $("kind").onchange = incidents;
 
 function events(p) {
   const page = +(params.get("page") || 1);
+  $("share").disabled = false;
   $("eventcount").textContent = num(logs.total) + " events";
   $("csv").href = "/api/export/csv?" + p;
   $("json").href = "/api/export/json?" + p;
@@ -897,7 +964,10 @@ function draw() {
   canvas.height = h * ratio;
   const ctx = canvas.getContext("2d");
   ctx.scale(ratio, ratio);
-  const max = Math.max(1, ...series.map((d) => d.reduce((s, n, j) => s + (visible[j] ? n : 0), 0)));
+  const max = Math.max(
+    1,
+    ...series.map((d) => d.reduce((s, n, j) => s + (visible[j] ? n : 0), 0)),
+  );
   const scale = Math.pow(10, Math.floor(Math.log10(max / 4)));
   const unit = Math.max(
     1,

@@ -1,4 +1,4 @@
-"""Chromium acceptance checks using the public production origin."""
+"""Chromium acceptance checks against a running console."""
 
 import os
 
@@ -6,6 +6,8 @@ from playwright.sync_api import sync_playwright
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(
+        # Headless Chromium normally hides the scrollbar that resizes the layout.
+        ignore_default_args=["--hide-scrollbars"],
         args=[
             "--disable-dev-shm-usage",
             "--single-process",
@@ -13,7 +15,7 @@ with sync_playwright() as pw:
             "--disable-gpu",
             "--disable-software-rasterizer",
             "--js-flags=--max-old-space-size=64",
-        ]
+        ],
     )
     page = browser.new_page(
         viewport={"width": 1280, "height": 900},
@@ -38,9 +40,42 @@ with sync_playwright() as pw:
         page.locator(selector).first.click()
         page.wait_for_function("()=>!request")
 
+    def shell_bounds():
+        return page.locator(
+            ".brand img, nav a, .tools, .host > div, .period, #pause"
+        ).evaluate_all(
+            """nodes => nodes.map(node => {
+              const {x, y, width, height} = node.getBoundingClientRect()
+              return [x, y, width, height]
+            })"""
+        )
+
+    page.add_init_script("""
+        window.coldShift = 0
+        new PerformanceObserver(list => {
+          for (const shift of list.getEntries()) {
+            if (!shift.hadRecentInput) window.coldShift += shift.value
+          }
+        }).observe({type: 'layout-shift', buffered: true})
+    """)
     page.goto(os.getenv("SSHWATCH_URL", "http://127.0.0.1:8743"))
     page.wait_for_selector("#numbers .stat")
     page.wait_for_selector("#world path[data-country]")
+    page.evaluate("document.fonts.ready")
+    page.wait_for_function("()=>!document.getAnimations().length")
+    assert page.evaluate("window.coldShift") < 0.01
+
+    fit(1600)
+    click("#pause")
+    bounds = shell_bounds()
+    for tab in ["incidents", "events", "bans", "overview"]:
+        click(f'nav [data-view="{tab}"]')
+        assert page.locator("#" + tab).is_visible()
+        assert shell_bounds() == bounds, tab
+    click("#allcountries")
+    assert shell_bounds() == bounds
+    click("#close")
+    click("#pause")
     for w in [1440, 1024, 840, 768, 390, 320]:
         fit(w)
     click("#theme")
@@ -119,6 +154,6 @@ with sync_playwright() as pw:
     )
     assert not errors, errors
     print(
-        "V3 browser passed: theme, widths, timeline, navigation, IP and incident details, filters, sharing, downloads, bans, dates, automatic updates"
+        "V3 browser passed: cold load, stable header, theme, widths, timeline, navigation, IP and incident details, filters, sharing, downloads, bans, dates, automatic updates"
     )
     browser.close()
