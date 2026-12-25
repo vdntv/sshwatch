@@ -54,8 +54,6 @@ const icon = (path) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + path + "
 const glyphs = {
   pause: '<path d="M8 5v14m8-14v14" stroke-width="2.7"/>',
   play: '<path d="M6 4l13 8-13 8z"/>',
-  moon: '<path d="M20.4 14.6A9 9 0 019.4 3.6a9 9 0 1011 11z"/>',
-  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"/>',
   range: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6m10-6v6M3 10h18"/>',
 };
 const views = {
@@ -99,21 +97,7 @@ function html(id, content) {
   node.innerHTML = content;
 }
 
-function palette() {
-  const dark = doc.dataset.theme === "dark";
-  $("theme").innerHTML = icon(dark ? glyphs.sun : glyphs.moon);
-  $("theme").title = dark ? "Light mode" : "Dark mode";
-  $("theme").setAttribute("aria-label", $("theme").title);
-}
-$("theme").onclick = () => {
-  doc.dataset.theme = doc.dataset.theme === "dark" ? "light" : "dark";
-  try {
-    localStorage.setItem("sshwatch-theme", doc.dataset.theme);
-  } catch {}
-  palette();
-  draw();
-};
-palette();
+bindTheme($("theme"), draw);
 $("range").innerHTML = icon(glyphs.range);
 
 function url(updates = {}) {

@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Is SSH quiet, or did the reader stop? · SSHWatch</title>
+    <meta
+      name="description"
+      content="I stopped the SSHWatch reader. Reports still loaded. Here’s how I checked the heartbeat, the alerts and a gap in the graphs on a 1 GB VM."
+    />
+    <meta name="author" content="Vedant Barse" />
+    <meta property="og:type" content="article" />
+    <meta property="og:url" content="https://sshwatch.vedantbarse.dev/observability" />
+    <meta property="og:title" content="Is SSH quiet, or did the reader stop? · SSHWatch" />
+    <meta property="og:description" content="I stopped the reader. Reports still loaded. A look at two failure drills and a gap in the graphs on Winterfox." />
+    <meta property="og:image" content="https://sshwatch.vedantbarse.dev/console/observability/preview.png" />
+    <meta property="og:image:alt" content="SSHWatch case study comparing failure detection and alert delivery for the journal reader and API." />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="alternate" type="application/pdf" href="/observability.pdf" title="Two-page case study" />
+    <link rel="icon" href="/console/mark.svg" />
+    <link rel="preload" href="/console/fonts/sans-600.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/console/fonts/sans-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/console/fonts/mono-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/console/fonts/mono-600.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/console/app.css" />
+    <link rel="stylesheet" href="/console/observability.css" />
+    <script src="/console/theme.js"></script>
+    <script defer src="/console/observability.js"></script>
+  </head>
+  <body>
+    <a href="#study" class="skip">Skip to case study</a>
+    <header>
+      <div class="shell mast">
+        <a class="brand" href="/">
+          <img src="/console/mark.svg" alt="" width="30" height="27" />
+          SSHWatch
+        </a>
+        <nav aria-label="Main">
+          <a href="/?view=overview">Overview</a>
+          <a href="/?view=incidents">Incidents</a>
+          <a href="/?view=events">Event log</a>
+          <a href="/?view=bans">Fail2Ban</a>
+          <a href="/?view=pipeline">Pipeline</a>
+        </nav>
+        <div class="tools">
+          <a href="/observability" aria-current="page">Observability</a>
+          <a href="/docs">Reference</a>
+          <button id="theme" class="icon" aria-label="Switch theme"></button>
+        </div>
+      </div>
+    </header>
+    <main class="shell study" id="study">
+      <div class="byline">
+        <span>Observability on Winterfox</span>
+        <span><a href="https://vedantbarse.dev/">Vedant Barse</a> &nbsp;/&nbsp; <time datetime="2026-12-25">25 Dec 2026</time></span>
+        <a href="/observability.pdf" download="SSHWatch-Case-Study.pdf">PDF · 2 pages</a>
+      </div>
+      <article>
+        <div class="opening">
+          <div class="notes">
+            <h1>Is SSH quiet, or did the reader stop?</h1>
+            <p class="lead">
+              I knew the reader was down. I’d stopped it myself.
+              The health check took 31.9 seconds to agree.
+            </p>
+            <p>
+              I run SSHWatch on Winterfox, a 1 GB Linux VM. One process reads the
+              OpenSSH journal. Another serves reports from SQLite. I can restart
+              the API while the reader keeps working.
+            </p>
+            <p>
+              If the reader stopped, how long would it take me to find out?
+              I ran a second copy on the same VM and stopped each process in turn.
+              The public site stayed up.
+            </p>
+          </div>
+          <figure class="drills" aria-labelledby="drill-title">
+            <figcaption>
+              <h2 id="drill-title">Two failure drills</h2>
+              <span>24 Dec · elapsed seconds</span>
+            </figcaption>
+            <div class="tracks" aria-hidden="true">
+              <div class="ticks">
+                <span>0</span><span>30</span><span>60</span><span>90</span><span>120 s</span>
+              </div>
+              <div class="run">
+                <b>Reader stopped</b>
+                <div class="rail" style="--stop: 0; --fail: 31.9; --alert: 96.7; --end: 126.7">
+                  <i class="failed">31.9</i><i class="alerted">96.7</i><i class="cleared">126.7</i>
+                </div>
+              </div>
+              <div class="run">
+                <b>API stopped</b>
+                <div class="rail" style="--stop: 0.3; --fail: 14.3; --alert: 81.3; --end: 111.6">
+                  <i class="failed">14.3</i><i class="alerted">81.3</i><i class="cleared">111.6</i>
+                </div>
+              </div>
+              <div class="key">
+                <span>First failed check</span><span>Alert delivered</span><span>Resolved</span>
+              </div>
+            </div>
+            <details>
+              <summary>Timing log and method</summary>
+              <table>
+                <caption>Seconds from the start of each test</caption>
+                <thead>
+                  <tr><th>Observation</th><th>Reader</th><th>API</th></tr>
+                </thead>
+                <tbody>
+                  <tr><th scope="row">Process stopped</th><td>0.0</td><td>0.3</td></tr>
+                  <tr><th scope="row">First failed check</th><td>31.9</td><td>14.3</td></tr>
+                  <tr><th scope="row">Firing notification</th><td>96.7</td><td>81.3</td></tr>
+                  <tr><th scope="row">First healthy response</th><td>97.3</td><td>82.4</td></tr>
+                  <tr><th scope="row">Resolved notification</th><td>126.7</td><td>111.6</td></tr>
+                </tbody>
+              </table>
+              <p>
+                One run per failure, each with its own databases, Prometheus and Alertmanager.
+                The test restarted the process when the firing message reached the system journal.
+                The first failure was a 503 for the reader and a failed scrape for the API.
+              </p>
+              <a href="https://github.com/vdntv/winterfox-observability/blob/main/scripts/drill">Run the same test</a>
+            </details>
+          </figure>
+        </div>
+
+        <section class="checks" aria-label="Interpreting the drills">
+          <div>
+            <h2>Why 31.9 seconds?</h2>
+            <p>
+              The reader writes a heartbeat about every ten seconds, even on a quiet day.
+              A heartbeat expires at 40 seconds. The last one was already several seconds
+              old when I stopped the process.
+            </p>
+          </div>
+          <div>
+            <h2>One API, two answers</h2>
+            <p>
+              Once the heartbeat expired, <code>/api/health</code> returned 503.
+              <code>/api/report</code> still returned 200 and Prometheus still saw
+              <code>up = 1</code>. I want the history available when I’m debugging,
+              so the console flags the stale data and keeps the reports open.
+            </p>
+          </div>
+          <div>
+            <h2>Where the wait went</h2>
+            <p>
+              <code>CollectorStale</code> waits 30 seconds. Stopping the API instead
+              breaks the scrape, and <code>ScrapeFailed</code> waits 45 seconds.
+              Prometheus checks every 15 seconds. Alertmanager adds a ten-second group wait.
+            </p>
+          </div>
+        </section>
+
+        <div class="chapter">
+          <h2>What I saw on Winterfox</h2>
+          <p>Production snapshots · 25 Dec 2026 · UTC</p>
+        </div>
+
+        <section class="spread" id="reader">
+          <div class="notes">
+            <div class="eyebrow">01 &nbsp; / &nbsp; Grafana · Journal reader</div>
+            <h3>What 99.94% missed</h3>
+            <p>
+              The panel says seven days. I had just over 21 hours of data.
+              Prometheus recorded 5,122 good samples out of 5,125.
+              There should have been 5,144.
+            </p>
+            <p>
+              The longest gap was 4½ minutes. I checked the minute counts
+              behind <a href="/?view=pipeline">Pipeline</a>. In the four full minutes
+              between those samples, the reader checked in 24 times and saved
+              three rejections.
+            </p>
+            <details>
+              <summary>Compare the two records</summary>
+              <p>
+                On 24 Dec, the recording rule jumped from 14:31:48 to 14:36:18 UTC.
+                Here’s what the reader wrote to SQLite in between.
+              </p>
+              <table>
+                <caption>Complete minutes inside the gap</caption>
+                <thead><tr><th>UTC</th><th>Check-ins</th><th>Rejections</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">14:32</th><td>6</td><td>3</td></tr>
+                  <tr><th scope="row">14:33</th><td>6</td><td>0</td></tr>
+                  <tr><th scope="row">14:34</th><td>6</td><td>0</td></tr>
+                  <tr><th scope="row">14:35</th><td>6</td><td>0</td></tr>
+                </tbody>
+              </table>
+              <p>
+                A good sample needs a successful scrape, a readable database and a
+                current reader. Prometheus evaluates this every 15 seconds.
+              </p>
+              <pre><code>(up{job="sshwatch"}
+  * sshwatch_database_up
+  * sshwatch_collector_live)
+or (0 * up{job="sshwatch"})</code></pre>
+              <p>
+                A failed scrape counts as zero while the target exists. Missing
+                evaluations don’t count at all. There were 19 missing slots between
+                the first and last samples. I need a full week of coverage
+                to judge my 99.5% weekly target.
+              </p>
+              <figure class="capture">
+                <a href="/console/observability/prometheus.png" aria-label="Enlarge the Prometheus query results">
+                  <img src="/console/observability/prometheus.png" width="1460" height="790" loading="lazy"
+                    alt="Prometheus returns 5,122 for the sum and 5,125 for the count of recorded reader samples at 06:27:18 UTC." />
+                </a>
+                <figcaption><span>Prometheus · sum and count</span><span>Enlarge ↗</span></figcaption>
+              </figure>
+              <a href="https://github.com/vdntv/winterfox-observability/blob/main/prometheus/recording.yml">Recording rules</a>
+            </details>
+          </div>
+          <figure class="capture">
+            <a href="/console/observability/reader.png" aria-label="Enlarge the journal reader dashboard">
+              <img src="/console/observability/reader.png" width="1850" height="1054" decoding="async"
+                alt="Grafana journal reader dashboard showing the scrape, SQLite, reader and jail checks above the rejection and alert history." />
+            </a>
+            <figcaption><span>Reader health and SSH volume</span><span>Enlarge ↗</span></figcaption>
+          </figure>
+        </section>
+
+        <section class="spread" id="latency">
+          <div class="notes">
+            <div class="eyebrow">02 &nbsp; / &nbsp; Grafana · API and storage</div>
+            <h3>One slow report</h3>
+            <p>
+              I went back to the counters behind that 75%. In the five minutes ending
+              at 06:26:45 UTC, all three Pipeline reads finished within 500 ms.
+              The report took longer. All four requests succeeded.
+            </p>
+            <p>
+              My target is 95% within 500 ms. With four requests, one slow read
+              costs 25 percentage points. I set the alert to wait until the estimated
+              count reaches 20 in five minutes. Both conditions have to hold for five minutes.
+            </p>
+            <details>
+              <summary>Check the counter changes</summary>
+              <table>
+                <caption>Five-minute window · health and exports excluded</caption>
+                <thead><tr><th>Route</th><th>Reads</th><th>≤ 500 ms</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">/api/pipeline</th><td>55 → 58</td><td>55 → 58</td></tr>
+                  <tr><th scope="row">/api/report</th><td>143 → 144</td><td>133 → 133</td></tr>
+                </tbody>
+              </table>
+              <p>The other read counters stayed flat. Grafana uses the ratio of rates.</p>
+              <a href="https://github.com/vdntv/winterfox-observability/blob/main/prometheus/alerts.yml">Alert rules</a>
+            </details>
+          </div>
+          <figure class="capture">
+            <a href="/console/observability/api.png" aria-label="Enlarge the API and storage dashboard">
+              <img src="/console/observability/api.png" width="1850" height="1130" loading="lazy" decoding="async"
+                alt="Grafana showing 75% of reads within 500 milliseconds, no server errors in the five-minute window, and latency and memory by service." />
+            </a>
+            <figcaption><span>API latency, SQLite, CPU and memory</span><span>Enlarge ↗</span></figcaption>
+          </figure>
+        </section>
+
+        <section class="spread" id="trace">
+          <div class="notes">
+            <div class="eyebrow">03 &nbsp; / &nbsp; OpenTelemetry · Jaeger</div>
+            <h3>Three seconds apart</h3>
+            <p>
+              At 05:45 UTC, two Pipeline requests took 13.5 ms and 5.7 ms.
+              Both made twelve SQLite calls. Those calls account for less than
+              a millisecond of the 7.7 ms difference.
+            </p>
+            <p>
+              My SQLite timer stops when <code>execute()</code> returns. Fetching
+              rows and building the response take time too. I’d measure those
+              next. The slow report above was a different request.
+            </p>
+            <p>
+              OpenTelemetry samples about one API request in ten. Jaeger keeps the
+              latest 256 traces in memory. I record route names and operations,
+              leaving out login details, query strings and SQL.
+            </p>
+            <details>
+              <summary>Compare the two traces</summary>
+              <table>
+                <caption>Elapsed time · 12 SQLite spans per request</caption>
+                <thead><tr><th>Start UTC</th><th>HTTP</th><th>SQLite spans</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">05:45:02</th><td>13.456 ms</td><td>1.555 ms</td></tr>
+                  <tr><th scope="row">05:45:05</th><td>5.747 ms</td><td>0.652 ms</td></tr>
+                </tbody>
+              </table>
+              <figure class="capture">
+                <a href="/console/observability/search.png" aria-label="Enlarge the Jaeger search results">
+                  <img src="/console/observability/search.png" width="1520" height="740" loading="lazy"
+                    alt="Jaeger shows two sampled GET requests for /api/pipeline, each with thirteen spans." />
+                </a>
+                <figcaption><span>Jaeger · both requests</span><span>Enlarge ↗</span></figcaption>
+              </figure>
+              <a href="https://github.com/vdntv/sshwatch/blob/main/sshwatch/telemetry.py">Read the instrumentation</a>
+            </details>
+          </div>
+          <figure class="capture">
+            <a href="/console/observability/trace.png" aria-label="Enlarge the Jaeger trace">
+              <img src="/console/observability/trace.png" width="1520" height="645" loading="lazy" decoding="async"
+                alt="Jaeger waterfall for GET /api/pipeline with one HTTP 200 response and twelve SQLite child spans." />
+            </a>
+            <figcaption><span>GET /api/pipeline · 13 spans</span><span>Enlarge ↗</span></figcaption>
+          </figure>
+        </section>
+
+        <section class="budget">
+          <h2>What I leave running</h2>
+          <div>
+            <p>
+              During one check Grafana reached its 340 MiB memory limit.
+              That’s quite a lot of my 1 GB just to find out how much memory I’m using.
+              I leave Prometheus, Alertmanager and Jaeger running. I start Grafana
+              when I need it, on Winterfox or on my laptop over SSH.
+            </p>
+            <p>
+              Alerts go to the same machine’s journal.
+              If the whole VM goes down, I need a check from somewhere else.
+            </p>
+          </div>
+        </section>
+      </article>
+      <footer>
+        <a href="/?view=pipeline">Current reader status</a>
+        <a href="https://github.com/vdntv/winterfox-observability/blob/main/docs/case-study.md">Queries and measurements</a>
+        <a href="https://github.com/vdntv/winterfox-observability">Dashboards and runbook on GitHub</a>
+      </footer>
+    </main>
+    <dialog id="viewer" aria-labelledby="figure-title">
+      <div>
+        <strong id="figure-title"></strong>
+        <a href="#" id="original" target="_blank" rel="noopener">Full size ↗</a>
+        <button type="button" id="dismiss">Close</button>
+      </div>
+      <div class="sheet" tabindex="0" role="region" aria-labelledby="figure-title">
+        <img alt="" />
+      </div>
+    </dialog>
+  </body>
+</html>

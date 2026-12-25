@@ -226,17 +226,28 @@ nav a {
   white-space: nowrap;
 }
 
-nav a[aria-current] {
+nav a[aria-current],
+.tools a[aria-current] {
   color: var(--ink);
 }
 
-nav a[aria-current]:after {
+nav a[aria-current]:after,
+.tools a[aria-current]:after {
   content: "";
   position: absolute;
   bottom: -1px;
   width: 100%;
   height: 3px;
   background: var(--accent);
+}
+
+.tools a[aria-current] {
+  position: relative;
+}
+
+.tools a[aria-current]:after {
+  left: 0;
+  bottom: -6px;
 }
 
 .tools {
@@ -1068,11 +1079,7 @@ code {
   }
 }
 
-@media (max-width: 740px) {
-  .shell {
-    width: 92%;
-  }
-
+@media (max-width: 850px) {
   .mast {
     flex-wrap: wrap;
     height: auto;
@@ -1098,6 +1105,12 @@ code {
 
   .tools {
     gap: 16px;
+  }
+}
+
+@media (max-width: 740px) {
+  .shell {
+    width: 92%;
   }
 
   .toolbar {
@@ -1636,7 +1649,7 @@ h3.source .ip {
 #hourZone {
   overflow-wrap: anywhere;
 }
-@media (min-width: 741px) and (max-width: 965px) {
+@media (min-width: 851px) and (max-width: 1080px) {
   .mast {
     gap: 20px;
   }
@@ -1683,6 +1696,18 @@ h3.source .ip {
   }
 }
 @media (max-width: 440px) {
+  .tools {
+    gap: 9px;
+    font-size: 13px;
+  }
+  .brand {
+    font-size: 19px;
+    gap: 5px;
+  }
+  .brand img {
+    width: 24px;
+    height: auto;
+  }
   nav {
     gap: 4px;
   }
@@ -1707,6 +1732,19 @@ h3.source .ip {
     font-size: 11px;
   }
 }
+@media (max-width: 370px) {
+  .tools {
+    gap: 7px;
+    font-size: 12px;
+  }
+  .tools .icon {
+    width: 24px;
+  }
+  .brand {
+    font-size: 17px;
+  }
+}
+
 @media (max-width: 354px) {
   nav a {
     font-size: 12px;

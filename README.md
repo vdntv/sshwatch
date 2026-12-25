@@ -1,6 +1,6 @@
 # SSHWatch
 
-[Live dashboard](https://sshwatch.vedantbarse.dev/) · [Incidents](https://sshwatch.vedantbarse.dev/?view=incidents&period=7d) · [Pipeline](https://sshwatch.vedantbarse.dev/?view=pipeline) · [API](https://sshwatch.vedantbarse.dev/docs#api) · [Deployment](docs/operations.md)
+[Live dashboard](https://sshwatch.vedantbarse.dev/) · [Incidents](https://sshwatch.vedantbarse.dev/?view=incidents&period=7d) · [Observability case study](https://sshwatch.vedantbarse.dev/observability) · [API](https://sshwatch.vedantbarse.dev/docs#api) · [Deployment](docs/operations.md)
 
 I run SSHWatch on Winterfox, a 1 GB Linux VM. It reads the OpenSSH journal and the Fail2Ban log so I can follow a run of rejected logins from the first attempt to the ban and release.
 
@@ -12,7 +12,15 @@ One week, three IPs each made 330 attempts against the same six usernames. Even 
 
 Select a spike to see the underlying records. **Timeline** shows when an IP crossed each threshold and which jail actions followed. **Copy incident link** pins the dates and filters, so the next person opens the same interval. The clock changes the display zone. Exports use UTC.
 
-When the chart goes quiet, **Pipeline** shows whether the reader is still checking in. Its heartbeat runs independently of SSH traffic.
+When the chart goes quiet, [Pipeline](https://sshwatch.vedantbarse.dev/?view=pipeline) shows whether the reader is still checking in. Its heartbeat runs independently of SSH traffic.
+
+## Is SSH quiet, or did the reader stop?
+
+I stopped the reader in a second copy of SSHWatch. After 31.9 seconds the health check returned 503. Reports still loaded and Prometheus could still scrape the API.
+
+On Winterfox I found a gap in the monitoring data. In the four complete minutes inside it, the reader had checked in 24 times and saved three rejections.
+
+[Read the case study](https://sshwatch.vedantbarse.dev/observability) · [Two-page PDF](https://sshwatch.vedantbarse.dev/observability.pdf) · [Grafana dashboards and Jaeger traces](https://github.com/vdntv/winterfox-observability/blob/main/docs/case-study.md)
 
 ## How it runs
 

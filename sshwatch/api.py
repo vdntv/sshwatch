@@ -282,4 +282,20 @@ def docs():
     return FileResponse("console/docs.html")
 
 
+@app.head("/observability", include_in_schema=False)
+@app.get("/observability", include_in_schema=False)
+def observability():
+    """Static field notes from Winterfox. No dependency on the monitoring services."""
+    return FileResponse("console/observability.html")
+
+
+@app.head("/observability.pdf", include_in_schema=False)
+@app.get("/observability.pdf", include_in_schema=False)
+def case_study():
+    name = "SSHWatch-Case-Study.pdf"
+    return FileResponse(
+        f"console/observability/{name}", filename=name, content_disposition_type="inline"
+    )
+
+
 reporting.install(app, snapshot, network, status)

@@ -20,4 +20,10 @@ geo/
 .browsers/
 *.png
 !docs/overview.png
+!console/observability/reader.png
+!console/observability/api.png
+!console/observability/trace.png
+!console/observability/prometheus.png
+!console/observability/search.png
+!console/observability/preview.png
 .DS_Store

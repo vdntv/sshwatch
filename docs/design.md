@@ -38,6 +38,8 @@ The timeline includes nearby jail actions. The Fail2Ban view works in the other 
 
 The reader commits a heartbeat about every ten seconds and counts new inserts separately. At 40 seconds the heartbeat goes stale. The next successful check-in records the gap. While the reader is still down, the API also excludes affected hours from comparisons. A replay can recover records, so a gap alone says nothing about how many were lost.
 
+[Pipeline](https://sshwatch.vedantbarse.dev/?view=pipeline) reads the reader’s own check-ins from SQLite. The [observability case study](https://sshwatch.vedantbarse.dev/observability) compares them with Prometheus during a gap in the recording rule. It’s a static page, so it still opens if collection or monitoring stops. The five published captures are [local files](../console/observability). The browser never connects to the monitoring services.
+
 [Hourly comparisons](../sshwatch/pipeline.py) use complete UTC hours. For each one, the baseline looks back seven days, drops hours with known gaps and includes covered hours with zero rejections. With at least 72 samples, the threshold is twice the nearest-rank 95th percentile or ten, whichever is higher. Reaching it flags unusual volume. An incident still depends on activity per IP.
 
 The clock and calendar use the browser’s time zone database. A repeated minute includes both occurrences. A missing minute is rejected. Links use Unix seconds and exports use UTC.

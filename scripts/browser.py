@@ -189,9 +189,36 @@ with sync_playwright() as pw:
     page.wait_for_function(
         "s=>document.querySelector('#stamp').textContent!==s", arg=before, timeout=25000
     )
+    fit(1280)
+    brand = page.locator(".brand").bounding_box()
+    page.locator('.tools a[href="/observability"]').click()
+    page.wait_for_url("**/observability")
+    page.evaluate("document.fonts.ready")
+    assert page.locator(".brand").bounding_box() == brand
+    assert page.evaluate("document.documentElement.dataset.theme") == "dark"
+    page.locator("#theme").click()
+    assert page.evaluate("document.documentElement.dataset.theme") == "light"
+    with page.expect_download() as result:
+        page.locator(".byline a[download]").click()
+    assert result.value.suggested_filename == "SSHWatch-Case-Study.pdf"
+    assert result.value.failure() is None
+    for summary in page.locator(".study summary").all():
+        summary.click()
+    for width in (1440, 1081, 1024, 851, 850, 768, 421, 390, 355, 320):
+        fit(width)
+    for link in page.locator(".capture a").all():
+        link.click()
+        page.wait_for_selector("#viewer[open] img")
+        page.locator("#viewer img").evaluate("image => image.decode()")
+        assert page.get_attribute("#original", "href").endswith(link.get_attribute("href"))
+        page.locator("#dismiss").click()
+        assert not page.locator("#viewer").is_visible()
+    page.locator('nav a[href="/?view=pipeline"]').click()
+    page.wait_for_selector("#heartbeats i")
+    assert page.evaluate("document.documentElement.dataset.theme") == "light"
     assert not errors, errors
     print(
         "SSHWatch 3.1 passed cold load, stable header, themes, time zones, navigation, "
-        "incident links, filters, downloads, jail history, pipeline and automatic updates"
+        "incident links, filters, downloads, jail history, pipeline, automatic updates and case study"
     )
     browser.close()
